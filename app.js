@@ -301,30 +301,31 @@
 
     try {
       if (state.session.user.role === "manager") {
-        const dashPromise = apiGet({
+        const res = await apiGet({
           action: "adminDashboard",
           token: state.session.token,
           from: state.reportFrom,
           to: state.reportTo
         });
-        const usersPromise = apiGet({
-          action: "adminUsers",
-          token: state.session.token
-        }).catch(function () { return null; });
-
-        const res = await dashPromise;
         if (!res.ok) throw new Error(res.error || "تعذر تحميل لوحة المدير.");
         state.adminDash = res;
-        saveDataCache();
-        render();
-
-        usersPromise.then(function (ures) {
-          if (ures && ures.ok) {
-            state.adminUsers = ures.users || [];
-            saveDataCache();
-            if (state.activeTab === "team") render();
-          }
-        });
+        if (Array.isArray(res.users)) {
+          state.adminUsers = res.users;
+          saveDataCache();
+          render();
+        } else {
+          saveDataCache();
+          render();
+          apiGet({ action: "adminUsers", token: state.session.token })
+            .then(function (ures) {
+              if (ures && ures.ok) {
+                state.adminUsers = ures.users || [];
+                saveDataCache();
+                if (state.activeTab === "team") render();
+              }
+            })
+            .catch(function () {});
+        }
         return;
       } else {
         const res = await apiGet({ action: "mySummary", token: state.session.token });
