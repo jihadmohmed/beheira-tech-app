@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#006341" />
+  <meta name="description" content="تطبيق تسجيل تحركات وإجازات فنيي الدعم الفني ومتابعة التقارير لمنطقة بريد البحيرة" />
+  <title>الدعم الفني – بريد البحيرة</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <div class="app-shell">
+    <!-- شاشة تسجيل الدخول -->
+    <section id="loginView" class="login-view">
+      <div class="login-hero">
+        <div class="official-emblem-card">
+          <img src="egypt-post-logo.svg" alt="شعار الهيئة القومية للبريد – البريد المصري" />
+        </div>
+        <span class="org-tag">الهيئة القومية للبريد • منطقة بريد البحيرة</span>
+        <h1>قسم الدعم الفني</h1>
+        <p>متابعة التحركات اليومية والإجازات والتقارير</p>
+      </div>
+
+      <div class="card">
+        <form id="loginForm" autocomplete="on">
+          <div class="field">
+            <label for="loginIdentifier">البريد الإلكتروني أو رقم الموبايل أو الاسم</label>
+            <input id="loginIdentifier" class="input" type="text" placeholder="مثال: 010xxxxxxxx أو البريد المسجل" required />
+          </div>
+          <div class="field">
+            <label for="loginPin">رمز الدخول الشخصي (PIN)</label>
+            <input id="loginPin" class="input" type="password" inputmode="numeric" maxlength="6" placeholder="4 أرقام" required />
+          </div>
+          <button id="loginSubmitBtn" type="submit" class="btn btn-primary">تسجيل الدخول</button>
+        </form>
+
+        <div class="divider-text">أو جرّب التطبيق فوراً (وضع التجربة بدون ربط)</div>
+        <div class="demo-login-grid">
+          <button type="button" class="btn btn-soft btn-sm" id="demoTechBtn" style="width:100%;">دخول فني تجريبي</button>
+          <button type="button" class="btn btn-outline btn-sm" id="demoManagerBtn" style="width:100%;">دخول مدير تجريبي</button>
+        </div>
+        <div class="hint-box" id="loginModeHint">
+          الوضع الحالي: <strong>تجريبي</strong> — لتشغيله على الشيت الحقيقي أضف رابط Apps Script من زر الإعدادات بالأسفل.
+        </div>
+        <button type="button" id="openApiConfigFromLogin" class="btn btn-outline btn-sm" style="width:100%;margin-top:8px;">
+          ⚙️ إعداد رابط الـ API والإشعارات
+        </button>
+      </div>
+    </section>
+
+    <!-- الواجهة الرئيسية بعد تسجيل الدخول -->
+    <div id="mainApp" class="hidden" style="display:flex;flex-direction:column;flex:1;">
+      <header class="topbar">
+        <div class="topbar-brand">
+          <div class="topbar-logo-wrap">
+            <img class="topbar-logo" src="egypt-post-logo-white.svg" alt="البريد المصري" />
+          </div>
+          <div class="topbar-titles">
+            <h1 id="topbarUserName">اسم المستخدم</h1>
+            <p id="topbarSubtitle">البريد المصري • منطقة بريد البحيرة</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button id="refreshBtn" class="icon-btn" title="تحديث البيانات" aria-label="تحديث">↻</button>
+          <button id="logoutBtn" class="icon-btn" title="تسجيل الخروج" aria-label="خروج">⎋</button>
+        </div>
+      </header>
+
+      <div id="demoBar" class="mode-bar hidden">
+        <span>وضع التجربة — البيانات المعروضة تجريبية للمعاينة</span>
+        <button type="button" id="goSettingsFromBar">ربط الشيت</button>
+      </div>
+
+      <main id="mainContent" class="main-content"></main>
+
+      <nav id="bottomNav" class="bottom-nav" aria-label="التنقل الرئيسي"></nav>
+    </div>
+
+    <!-- نافذة إعدادات API سريعة قبل الدخول -->
+    <div id="configModal" class="hidden" style="position:fixed;inset:0;background:rgba(10,25,18,0.5);z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;">
+      <div class="card" style="width:100%;max-width:440px;margin:0;box-shadow:var(--shadow-md);">
+        <h2 class="card-title">إعداد رابط الـ API والإشعارات <button type="button" id="closeConfigModal" class="btn btn-outline btn-sm">إغلاق</button></h2>
+        <div class="field">
+          <label for="modalApiUrl">رابط Google Apps Script Web App (/exec)</label>
+          <input id="modalApiUrl" class="input" type="url" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+        <div class="field">
+          <label for="modalOneSignalId">معرّف OneSignal App ID (اختياري للإشعارات الحقيقية)</label>
+          <input id="modalOneSignalId" class="input" type="text" dir="ltr" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" id="saveModalConfig" class="btn btn-primary" style="flex:1;width:auto;">حفظ الإعدادات</button>
+          <button type="button" id="clearModalConfig" class="btn btn-outline" style="width:auto;">وضع تجريبي</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

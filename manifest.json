@@ -1,0 +1,27 @@
+{
+  "name": "الدعم الفني – بريد البحيرة",
+  "short_name": "دعم البحيرة",
+  "description": "تطبيق تسجيل تحركات وإجازات فنيي الدعم الفني ومتابعة التقارير لمنطقة بريد البحيرة",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "dir": "rtl",
+  "lang": "ar",
+  "theme_color": "#007F3E",
+  "background_color": "#007F3E",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
