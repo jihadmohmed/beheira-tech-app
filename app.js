@@ -4,17 +4,24 @@
   const HQ_TEXT = "المقر (يتم التوقيع في دفتر الحضور ومطابقه التقارير والاجازات)";
   const LEAVE_TYPES = ["إجازة اعتيادية", "إجازة عارضه", "بدل راحه", "اجازة مرضي"];
 
-  // قائمة المكاتب الفعلية لكل فني (مطابقة تماماً لورقة Shares بعد التبديل) — بدون أي إيميلات أو أرقام هواتف
+  // قائمة المكاتب الفعلية لكل فني (الـ 16 موظفاً مطابقين تماماً لورقة Shares بعد التبديل) — بدون أي إيميلات أو أرقام هواتف
   const DEMO_OFFICES = {
-    "وائل السبكي": ["ابوالمطامير", "ابوالمطامير فرعى", "الغيته", "كوم الفرج", "زاويه صقر", "جناكليس", "رواد السلام", "الحرية", "لحوم", "نوباسيد", "المهدية", "مجمع زاويه صقر", "مجمع كوم الفرج", "توزيع ابو المطامير"],
+    "احمد ابو النجا": ["دمنهور", "العباره", "شبرا الدمنهورية", "المجمع الحكومي", "منشاه افلاقه", "ابو الريش", "نقرها", "مدينة النصر", "غربال", "قراقص", "المحافظه", "مجمع افلاقه", "شرنوب", "متنقل 5", "متنقل 3", "متنقل 2", "متنقل 1", "حركه دمنهور", "مخازن", "حركه سريع دمنهور", "نجدة البحيرة", "منطقه توزيع الابعاديه", "شبابيك دمنهور"],
     "احمد اللقاني": ["الكريون", "الفاخورة", "الكنايس", "منشاة بولين", "معمل القزاز", "العكريشة", "مساكن التمليك", "نسيج كفر الدوار", "المحمودية", "المحمودية فرعي", "ديروط"],
     "ايمن الخولي": ["سيدي غازي", "كوم البركه", "البسلقون", "زهـــــره", "قوبانية لوقين", "الملقه", "ابيس(5)", "ابيس6", "الوسطانية", "مجمع سيدي غازي", "توزيع سيدي غازي", "توزيع دمنهور", "قسم تشغيل المركبات (الجراج)", "ابيس 3", "مجمع خدمات كوم البركه"],
+    "محمد عبدالسلام": ["قليشان", "صفط العنب", "واقد", "منشاه ابو ريه", "الطيريه بلد", "البريجات", "مديريه التحرير", "منشاه ناصر", "منشاه عامر", "ابو الخاوى", "علقام", "دمشلي", "شابور", "توزيع مدريه التحرير"],
     "وجيه ابو زيد": ["فزارة", "منشأه اريمون", "كشك موقف", "دسونس ام دينار", "سنطيس", "الحجناية", "دنشال و العوجا", "عزب بسنتواي", "مجمع نديبه", "نديبة", "مجمع الزاويه", "زاوية غزال", "الابعادية", "مجمع الابعاديه", "توزيع المحموديه", "توزيع الحجنايه"],
-    "كريم عاشور": ["ابوحمص بلد", "ابو حمص فرعي", "ابوحمص محطة", "بسنتواى", "ابو كباريه", "جواد حسنى", "دسونس", "سحالي", "منشاه دمسنا", "مجمع دمسنا", "بلقطرالشرقيه", "مجمع بلقطر", "كوم القناطر", "مجمع كوم القناطر", "بركة غطاس", "مجمع بركه غطاس", "النخله البحريه", "مجمع النخله", "قافله", "مجمع قافله", "توزيع كوم القناطر", "توزيع ابو حمص"],
-    "حماده المتيني": ["كفر الدوار الرئيسي", "كفر الدوار فرعي", "كفر الدوار بلد", "سنترال كفر الدوار", "كفر سليم", "طلعت حرب", "أنطونيادس", "كنج عثمان", "مساكن البيضا", "قوبانيه ابوقير", "مجمع دفشو", "ابوالعزايم", "توزيع كفر الدوار", "حركه طرود كفر الدوار", "حركه كفر الدوار"],
-    "محمد عمران": ["كوم حمادة", "الحدين", "كوم حماده ثاني", "كفر بولين", "زاوية البحر", "النجيلة", "الصواف", "كوم شريك", "خربتا", "خنيزة", "كفر زيادة", "دست الاشراف", "توزيع كوم شريك", "توزيع كفر زيادة"],
+    "أحمد الداهش": ["الطود", "حوش عيسى", "الكوم الاخضر", "بيبان", "بطورس", "الامام الحسين", "السوسى", "امام على بن ابى طالب", "محمد رفعت", "أبو الشقاف", "زاويه حمـــور", "حوش عيسي فرعي", "مجمع بطورس", "توزيع حوش عيسي"],
+    "احمد بهجت": ["الرحمانية", "الرحمانيه فرعي", "المجد", "قرية المجد", "كفرالدفراوى", "محله بشر", "محله فرنوى", "لقانه", "سمخراط", "سرنباي", "فيشا بلخا", "سنهور", "مجمع سنهور", "بني هلال", "توزيع الرحمانيه"],
     "بهاء الدين كمال": ["شبراخيت", "شبراخيت فرعى", "متنقل 6", "كفر مستناد", "الربدان", "ابو منجوج", "جزيره نكلا", "نكلا العنب", "اشليمه", "الضهرية", "ششت الانعام", "الخوالد", "منية بنى منصور", "توزيع شبراخيت", "توزيع نكلا", "حركه سريع ايتاي", "حركه ايتاي", "توزيع ايتاي"],
-    "احمد بهجت": ["الرحمانية", "الرحمانيه فرعي", "المجد", "قرية المجد", "كفرالدفراوى", "محله بشر", "محله فرنوى", "لقانه", "سمخراط", "سرنباي", "فيشا بلخا", "سنهور", "مجمع سنهور", "بني هلال", "توزيع الرحمانيه"]
+    "حماده المتيني": ["كفر الدوار الرئيسي", "كفر الدوار فرعي", "كفر الدوار بلد", "سنترال كفر الدوار", "كفر سليم", "طلعت حرب", "أنطونيادس", "كنج عثمان", "مساكن البيضا", "قوبانيه ابوقير", "مجمع دفشو", "ابوالعزايم", "توزيع كفر الدوار", "حركه طرود كفر الدوار", "حركه كفر الدوار"],
+    "محمد حفلش": ["رشيد", "برج رشيد", "رشيد فرعي", "محله الامير", "ادفينا", "مساكن ادفينا", "العامريه الشرقيه", "البصيلي", "منشاة الامل", "ادكو", "ادكو فرعى", "الطرح", "المعدية", "ديبونو", "قريه 7", "سيدى عقبه", "توزيع رشيد", "توزيع ادكو"],
+    "كريم عاشور": ["ابوحمص بلد", "ابو حمص فرعي", "ابوحمص محطة", "بسنتواى", "ابو كباريه", "جواد حسنى", "دسونس", "سحالي", "منشاه دمسنا", "مجمع دمسنا", "بلقطرالشرقيه", "مجمع بلقطر", "كوم القناطر", "مجمع كوم القناطر", "بركة غطاس", "مجمع بركه غطاس", "النخله البحريه", "مجمع النخله", "قافله", "مجمع قافله", "توزيع كوم القناطر", "توزيع ابو حمص"],
+    "ايهاب عبد الفتاح": ["ايتاى البارود", "ايتاي البارود فرعي", "امليط", "اورين", "ارمانيا", "متنقل4", "التوفقية", "جنبواى", "صفط الحرية", "شبرا فارس", "النبيره", "جبارس", "الكشك البريدي", "توزيع شبرا فارس"],
+    "محمد عمران": ["كوم حمادة", "الحدين", "كوم حماده ثاني", "كفر بولين", "زاوية البحر", "النجيلة", "الصواف", "كوم شريك", "خربتا", "خنيزة", "كفر زيادة", "دست الاشراف", "توزيع كوم شريك", "توزيع كفر زيادة"],
+    "ضياء السبكي": ["كوم حماده فرعي", "مركز بدر", "الفتح", "نبيل الوقاد", "عبدالمجيد مرسى", "عمر مكرم", "عمر شاهين", "صلاح الدين", "النجاح", "المعركه", "التل الكبير", "الكفاح", "شبرا اوسيم", "أبو بكر الصديق", "منطقة توزيع الفتح"],
+    "احمد مهينه": ["الدلنجات", "الدلنجات فرعى", "قريه سالم", "الوفائية", "زهور الامراء", "كوم زمران", "الحجر المحروق", "المسين", "الخليلية", "طيبــــه", "معنيا", "زاويه ابو شوشه", "توزيع الدلنجات", "توزيع كوم حماده", "منطقة توزيع المسين"],
+    "وائل السبكي": ["ابوالمطامير", "ابوالمطامير فرعى", "الغيته", "كوم الفرج", "زاويه صقر", "جناكليس", "رواد السلام", "الحرية", "لحوم", "نوباسيد", "المهدية", "مجمع زاويه صقر", "مجمع كوم الفرج", "توزيع ابو المطامير"]
   };
 
   const STORAGE_KEYS = {
@@ -42,6 +49,8 @@
     submitting: false,
     // بيانات المدير
     adminDash: null,
+    adminUsers: null,
+    teamSearch: "",
     adminFilter: "all", // all | present | leave | absent
     reportFrom: todayYmd(),
     reportTo: todayYmd(),
@@ -138,6 +147,32 @@
     };
   }
 
+  function buildDemoAdminUsers() {
+    const users = Object.keys(DEMO_OFFICES).map(function (nm, idx) {
+      return {
+        name: nm,
+        email: "",
+        phone: "",
+        pin: String(1000 + idx),
+        role: "tech",
+        active: true,
+        hasPush: idx % 2 === 0,
+        offices: DEMO_OFFICES[nm].slice()
+      };
+    });
+    users.push({
+      name: "جهاد عبد الكريم",
+      email: "",
+      phone: "",
+      pin: "9999",
+      role: "manager",
+      active: true,
+      hasPush: true,
+      offices: []
+    });
+    return users;
+  }
+
   function buildDemoAdminDash() {
     const teamStatus = [
       { name: "ايمن الخولي", status: "present", time: "06:10 ص", location: "كوم البركه", reason: "-", hasPush: true },
@@ -146,6 +181,13 @@
       { name: "احمد بهجت", status: "present", time: "08:40 ص", location: "المجد", reason: "بلاغ طارئ", hasPush: true },
       { name: "وجيه ابو زيد", status: "present", time: "08:50 ص", location: "الحجناية", reason: "-", hasPush: true },
       { name: "كريم عاشور", status: "present", time: "09:01 ص", location: "ابو كباريه", reason: "-", hasPush: true },
+      { name: "احمد ابو النجا", status: "present", time: "08:05 ص", location: "دمنهور", reason: "-", hasPush: true },
+      { name: "محمد عبدالسلام", status: "present", time: "08:22 ص", location: "قليشان", reason: "-", hasPush: false },
+      { name: "أحمد الداهش", status: "present", time: "08:14 ص", location: "الطود", reason: "-", hasPush: true },
+      { name: "محمد حفلش", status: "present", time: "08:30 ص", location: "رشيد", reason: "-", hasPush: false },
+      { name: "ايهاب عبد الفتاح", status: "present", time: "08:19 ص", location: "ايتاى البارود", reason: "-", hasPush: true },
+      { name: "ضياء السبكي", status: "leave", time: "07:55 ص", location: "بدل راحه", reason: "-", hasPush: true },
+      { name: "احمد مهينه", status: "present", time: "08:33 ص", location: "الدلنجات", reason: "-", hasPush: false },
       { name: "احمد اللقاني", status: "leave", time: "07:40 ص", location: "إجازة اعتيادية", reason: "-", hasPush: false },
       { name: "وائل السبكي", status: "absent", time: "-", location: "لم يتم التسجيل", reason: "-", hasPush: false },
       { name: "حماده المتيني", status: "absent", time: "-", location: "لم يتم التسجيل", reason: "-", hasPush: false }
@@ -214,6 +256,7 @@
     if (state.demoMode) {
       if (state.session.user.role === "manager") {
         if (!state.adminDash) state.adminDash = buildDemoAdminDash();
+        if (!state.adminUsers) state.adminUsers = buildDemoAdminUsers();
       } else {
         if (!state.mySummary) state.mySummary = buildDemoTechSummary();
       }
@@ -231,6 +274,10 @@
         });
         if (!res.ok) throw new Error(res.error || "تعذر تحميل لوحة المدير.");
         state.adminDash = res;
+        try {
+          const ures = await apiGet({ action: "adminUsers", token: state.session.token });
+          if (ures.ok) state.adminUsers = ures.users || [];
+        } catch (ue) {}
       } else {
         const res = await apiGet({ action: "mySummary", token: state.session.token });
         if (!res.ok) throw new Error(res.error || "تعذر تحميل بياناتك.");
@@ -384,6 +431,7 @@
       saveSession({ token: "demo", user: { name: "جهاد عبد الكريم", role: "manager" }, demo: true });
       state.activeTab = "today";
       state.adminDash = buildDemoAdminDash();
+      state.adminUsers = buildDemoAdminUsers();
     } else {
       saveSession({ token: "demo", user: { name: "وائل السبكي", role: "tech" }, demo: true });
       state.activeTab = "checkin";
@@ -415,8 +463,8 @@
     $("mainApp").classList.remove("hidden");
     $("topbarUserName").textContent = state.session.user.name;
     $("topbarSubtitle").textContent = state.session.user.role === "manager"
-      ? "البريد المصري • لوحة المتابعة والإدارة"
-      : "البريد المصري • دعم فني البحيرة";
+      ? "لوحة الإدارة — البحيرة"
+      : "دعم فني — البحيرة";
     $("demoBar").classList.toggle("hidden", !state.demoMode);
 
     if (!state.activeTab) {
@@ -429,6 +477,7 @@
       if (state.activeTab === "today") mc.innerHTML = viewAdminToday();
       else if (state.activeTab === "reports") mc.innerHTML = viewAdminReports();
       else if (state.activeTab === "plans") mc.innerHTML = viewAdminPlans();
+      else if (state.activeTab === "team") mc.innerHTML = viewAdminTeam();
       else mc.innerHTML = viewSettings();
     } else {
       if (state.activeTab === "checkin") mc.innerHTML = viewTechCheckin();
@@ -446,6 +495,7 @@
           { id: "today", ico: "📋", lbl: "اليوم" },
           { id: "reports", ico: "📊", lbl: "التقارير" },
           { id: "plans", ico: "🎯", lbl: "الخطة" },
+          { id: "team", ico: "👥", lbl: "الفريق" },
           { id: "settings", ico: "⚙️", lbl: "الإعدادات" }
         ]
       : [
@@ -607,7 +657,10 @@
     const d = state.adminDash;
     if (!d) return '<div class="card empty-state">جاري التحميل...</div>';
 
-    const names = Array.from(new Set(d.movements.map(function (m) { return m.name; })));
+    const namesSet = new Set();
+    (d.teamStatus || []).forEach(function (t) { if (t.name) namesSet.add(t.name); });
+    (d.movements || []).forEach(function (m) { if (m.name) namesSet.add(m.name); });
+    const names = Array.from(namesSet);
     const filtered = state.reportEmp === "all"
       ? d.movements
       : d.movements.filter(function (m) { return m.name === state.reportEmp; });
@@ -624,7 +677,7 @@
       + '<div class="field" style="margin:0;"><label for="reportFrom">من تاريخ</label><input id="reportFrom" type="date" class="input" value="' + escapeHtml(state.reportFrom) + '" /></div>'
       + '<div class="field" style="margin:0;"><label for="reportTo">إلى تاريخ</label><input id="reportTo" type="date" class="input" value="' + escapeHtml(state.reportTo) + '" /></div>'
       + '</div>'
-      + '<div class="field"><label for="reportEmp">الموظف</label><select id="reportEmp" class="select"><option value="all">جميع الموظفين</option>'
+      + '<div class="field"><label for="reportEmp">الموظف (' + names.length + ')</label><select id="reportEmp" class="select"><option value="all">جميع الموظفين (' + names.length + ')</option>'
       + names.map(function (n) { return '<option value="' + escapeHtml(n) + '" ' + (state.reportEmp === n ? "selected" : "") + '>' + escapeHtml(n) + '</option>'; }).join("")
       + '</select></div>'
       + '<div style="display:flex;gap:8px;">'
@@ -633,6 +686,47 @@
       + '</div></div>'
       + '<div class="card"><h2 class="card-title">النتائج (' + filtered.length + ' حركة)</h2>'
       + (rows || '<div class="empty-state">لا توجد حركات في الفترة المحددة</div>') + '</div>';
+  }
+
+  function viewAdminTeam() {
+    const list = state.adminUsers || [];
+    const q = state.teamSearch.trim();
+    const filtered = q ? list.filter(function (u) { return u.name.includes(q) || (u.email || "").includes(q) || (u.phone || "").includes(q); }) : list;
+
+    const activeTechs = list.filter(function (u) { return u.role !== "manager" && u.active; }).length;
+    const cards = filtered.map(function (u) {
+      const isMgr = u.role === "manager";
+      const statusBadge = isMgr
+        ? '<span class="badge badge-warn">مدير</span>'
+        : (u.active ? '<span class="badge badge-ok">نشط</span>' : '<span class="badge badge-absent">موقوف</span>');
+      const officeCount = (u.offices || []).length;
+      const meta = isMgr
+        ? 'حساب إدارة ومتابعة'
+        : ('المكاتب: ' + officeCount + ' • PIN: ' + escapeHtml(u.pin || "****") + (u.hasPush ? ' • 🔔 مفعل' : ''));
+      const actions = isMgr
+        ? '<div class="member-actions"><button type="button" class="btn btn-outline btn-sm team-reset-btn" data-name="' + escapeHtml(u.name) + '">🔑 Reset PIN</button></div>'
+        : '<div class="member-actions">'
+          + '<button type="button" class="btn btn-soft btn-sm team-offices-btn" data-name="' + escapeHtml(u.name) + '">🏢 المكاتب (' + officeCount + ')</button>'
+          + '<button type="button" class="btn btn-outline btn-sm team-reset-btn" data-name="' + escapeHtml(u.name) + '">🔑 Reset PIN</button>'
+          + '<button type="button" class="btn btn-outline btn-sm team-toggle-btn" data-name="' + escapeHtml(u.name) + '" data-active="' + (u.active ? "0" : "1") + '">' + (u.active ? "⏸ إيقاف" : "▶ تفعيل") + '</button>'
+          + '<button type="button" class="btn btn-danger-soft btn-sm team-delete-btn" data-name="' + escapeHtml(u.name) + '">🗑 حذف</button>'
+          + '</div>';
+      return '<div class="card">'
+        + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">'
+        + '<div><strong style="font-size:14.5px;">' + escapeHtml(u.name) + '</strong><div class="member-meta">' + meta + '</div></div>'
+        + statusBadge
+        + '</div>'
+        + actions
+        + '</div>';
+    }).join("");
+
+    return '<div class="card" style="background:var(--brand-soft);border-color:rgba(0,127,62,0.18);">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">'
+      + '<div><strong style="color:var(--brand-dark);font-size:14px;">إدارة الفريق والمكاتب</strong><div style="font-size:12px;color:var(--text-muted);">الفنيون النشطون: ' + activeTechs + ' • إجمالي الحسابات: ' + list.length + '</div></div>'
+      + '<button type="button" id="openAddUserBtn" class="btn btn-primary btn-sm">+ إضافة موظف</button>'
+      + '</div></div>'
+      + '<div class="field"><input id="teamSearchInput" class="input" type="search" placeholder="ابحث بالاسم..." value="' + escapeHtml(state.teamSearch) + '" /></div>'
+      + (cards || '<div class="card empty-state">لا يوجد موظفون مطابقون للبحث</div>');
   }
 
   function viewAdminPlans() {
@@ -858,6 +952,204 @@
           else showToast(r.error, "error");
         } catch (e) { showToast(e.message, "error"); }
       });
+    }
+
+    // Team management
+    const teamSearch = $("teamSearchInput");
+    if (teamSearch) {
+      teamSearch.addEventListener("input", function () {
+        state.teamSearch = teamSearch.value;
+        const pos = teamSearch.selectionStart;
+        render();
+        const ref = $("teamSearchInput");
+        if (ref) { ref.focus(); ref.setSelectionRange(pos, pos); }
+      });
+    }
+    const addBtn = $("openAddUserBtn");
+    if (addBtn) addBtn.addEventListener("click", openAddUserModal);
+
+    document.querySelectorAll(".team-offices-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () { openEditOfficesModal(btn.getAttribute("data-name")); });
+    });
+    document.querySelectorAll(".team-reset-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () { handleResetPin(btn.getAttribute("data-name")); });
+    });
+    document.querySelectorAll(".team-toggle-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        handleToggleUser(btn.getAttribute("data-name"), btn.getAttribute("data-active") === "1");
+      });
+    });
+    document.querySelectorAll(".team-delete-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () { handleDeleteUser(btn.getAttribute("data-name")); });
+    });
+  }
+
+  function openAdminModal(html) {
+    const m = $("adminActionModal");
+    $("adminActionModalBody").innerHTML = html;
+    m.classList.remove("hidden");
+    m.querySelectorAll("[data-close-modal]").forEach(function (b) {
+      b.addEventListener("click", function () { m.classList.add("hidden"); });
+    });
+  }
+
+  function closeAdminModal() {
+    $("adminActionModal").classList.add("hidden");
+  }
+
+  function showPinModal(name, pin) {
+    const waText = "أهلاً " + name + "، بيانات دخولك لتطبيق دعم فني بريد البحيرة:\nرمز الدخول (PIN): " + pin + "\nرابط التطبيق: https://jihadmohmed.github.io/beheira-tech-app/";
+    openAdminModal(
+      '<h2 class="card-title">رمز الدخول الجديد <button type="button" data-close-modal class="btn btn-outline btn-sm">إغلاق</button></h2>'
+      + '<div style="font-size:13px;color:var(--text-muted);">الموظف: <strong>' + escapeHtml(name) + '</strong></div>'
+      + '<div class="pin-box">' + escapeHtml(pin) + '</div>'
+      + '<button type="button" id="copyPinMsgBtn" class="btn btn-primary">نسخ رسالة الدخول لإرسالها للموظف</button>'
+    );
+    $("copyPinMsgBtn").addEventListener("click", function () {
+      if (navigator.clipboard) navigator.clipboard.writeText(waText).catch(function () {});
+      showToast("تم نسخ الرسالة والرمز ✅", "ok");
+    });
+  }
+
+  function openAddUserModal() {
+    openAdminModal(
+      '<h2 class="card-title">إضافة موظف جديد <button type="button" data-close-modal class="btn btn-outline btn-sm">إلغاء</button></h2>'
+      + '<div class="field"><label for="addUserName">الاسم الكامل *</label><input id="addUserName" class="input" type="text" placeholder="مثال: أحمد محمد علي" /></div>'
+      + '<div class="field"><label for="addUserEmail">البريد الإلكتروني</label><input id="addUserEmail" class="input" type="email" dir="ltr" placeholder="name@gmail.com" /></div>'
+      + '<div class="field"><label for="addUserPhone">رقم الموبايل</label><input id="addUserPhone" class="input" type="tel" dir="ltr" placeholder="010xxxxxxxx" /></div>'
+      + '<div class="date-grid">'
+      + '<div class="field" style="margin:0;"><label for="addUserPin">PIN (اختياري)</label><input id="addUserPin" class="input" type="text" inputmode="numeric" maxlength="6" placeholder="تلقائي" /></div>'
+      + '<div class="field" style="margin:0;"><label for="addUserRole">الصلاحية</label><select id="addUserRole" class="select"><option value="tech">فني دعم</option><option value="manager">مدير</option></select></div>'
+      + '</div>'
+      + '<button type="button" id="confirmAddUserBtn" class="btn btn-primary" style="margin-top:12px;">إضافة الموظف</button>'
+    );
+    $("confirmAddUserBtn").addEventListener("click", async function () {
+      const name = $("addUserName").value.trim();
+      const email = $("addUserEmail").value.trim();
+      const phone = $("addUserPhone").value.trim();
+      const pin = $("addUserPin").value.trim();
+      const role = $("addUserRole").value;
+      if (!name) { showToast("اكتب اسم الموظف أولاً.", "error"); return; }
+
+      if (state.demoMode) {
+        const genPin = pin || String(Math.floor(1000 + Math.random() * 9000));
+        state.adminUsers.unshift({ name: name, email: email, phone: phone, pin: genPin, role: role, active: true, hasPush: false, offices: [] });
+        if (role !== "manager" && state.adminDash) {
+          state.adminDash.teamStatus.push({ name: name, status: "absent", time: "-", location: "لم يتم التسجيل", reason: "-", hasPush: false });
+          state.adminDash.kpis.total += 1;
+          state.adminDash.kpis.absent += 1;
+        }
+        closeAdminModal();
+        showToast("تمت الإضافة (وضع التجربة) ✅", "ok");
+        showPinModal(name, genPin);
+        render();
+        return;
+      }
+
+      try {
+        const r = await apiPost({ action: "adminAddUser", token: state.session.token, name: name, email: email, phone: phone, pin: pin, role: role });
+        if (!r.ok) throw new Error(r.error || "تعذر إضافة الموظف.");
+        closeAdminModal();
+        showToast(r.message, "ok");
+        await loadCurrentData();
+        showPinModal(r.name, r.pin);
+      } catch (e) {
+        showToast(e.message, "error");
+      }
+    });
+  }
+
+  function openEditOfficesModal(name) {
+    const user = (state.adminUsers || []).find(function (u) { return u.name === name; });
+    if (!user) return;
+    const currentText = (user.offices || []).join("\n");
+    openAdminModal(
+      '<h2 class="card-title">مكاتب: ' + escapeHtml(name) + ' <button type="button" data-close-modal class="btn btn-outline btn-sm">إلغاء</button></h2>'
+      + '<div class="hint-box" style="margin:0 0 10px;">اكتب كل مكتب في سطر منفصل (أو احذف أي سطر لإزالة المكتب). التعديل بيُحدّث ورقة <strong>Shares</strong> وتطبيق الفني فوراً.</div>'
+      + '<div class="field"><label for="editOfficesText">المكاتب المخصصة (' + (user.offices || []).length + ')</label>'
+      + '<textarea id="editOfficesText" class="textarea" style="min-height:220px;line-height:1.7;">' + escapeHtml(currentText) + '</textarea></div>'
+      + '<button type="button" id="saveOfficesBtn" class="btn btn-primary">حفظ تعديلات المكاتب</button>'
+    );
+    $("saveOfficesBtn").addEventListener("click", async function () {
+      const offices = $("editOfficesText").value.split(/[\n,،]/).map(function (x) { return x.trim(); }).filter(Boolean);
+      if (state.demoMode) {
+        user.offices = offices;
+        if (state.adminDash) {
+          const p = state.adminDash.planSummary.find(function (x) { return x.name === name; });
+          if (p) { p.target = offices.length; p.unvisited = offices.slice(p.visitedCount); }
+        }
+        closeAdminModal();
+        showToast("تم تحديث المكاتب (" + offices.length + ") — وضع التجربة ✅", "ok");
+        render();
+        return;
+      }
+      try {
+        const r = await apiPost({ action: "adminUpdateOffices", token: state.session.token, name: name, offices: offices });
+        if (!r.ok) throw new Error(r.error || "تعذر حفظ المكاتب.");
+        closeAdminModal();
+        showToast(r.message, "ok");
+        await loadCurrentData();
+      } catch (e) {
+        showToast(e.message, "error");
+      }
+    });
+  }
+
+  async function handleResetPin(name) {
+    if (!confirm("إعادة تعيين رمز PIN لـ " + name + "؟")) return;
+    if (state.demoMode) {
+      const pin = String(Math.floor(1000 + Math.random() * 9000));
+      const u = (state.adminUsers || []).find(function (x) { return x.name === name; });
+      if (u) u.pin = pin;
+      showPinModal(name, pin);
+      render();
+      return;
+    }
+    try {
+      const r = await apiPost({ action: "adminResetPin", token: state.session.token, name: name });
+      if (!r.ok) throw new Error(r.error || "تعذر إعادة التعيين.");
+      await loadCurrentData();
+      showPinModal(r.name, r.pin);
+    } catch (e) {
+      showToast(e.message, "error");
+    }
+  }
+
+  async function handleToggleUser(name, active) {
+    const label = active ? "تفعيل" : "إيقاف";
+    if (!confirm(label + " حساب " + name + "؟")) return;
+    if (state.demoMode) {
+      const u = (state.adminUsers || []).find(function (x) { return x.name === name; });
+      if (u) u.active = active;
+      showToast("تم " + label + " " + name + " (تجريبي) ✅", "ok");
+      render();
+      return;
+    }
+    try {
+      const r = await apiPost({ action: "adminToggleUser", token: state.session.token, name: name, active: active });
+      if (!r.ok) throw new Error(r.error || "تعذر التحديث.");
+      showToast(r.message, "ok");
+      await loadCurrentData();
+    } catch (e) {
+      showToast(e.message, "error");
+    }
+  }
+
+  async function handleDeleteUser(name) {
+    if (!confirm("حذف " + name + " من المستخدمين النشطين؟ (سجلاته السابقة في ts ستبقى محفوظة)")) return;
+    if (state.demoMode) {
+      state.adminUsers = (state.adminUsers || []).filter(function (x) { return x.name !== name; });
+      showToast("تم حذف " + name + " (تجريبي) ✅", "ok");
+      render();
+      return;
+    }
+    try {
+      const r = await apiPost({ action: "adminDeleteUser", token: state.session.token, name: name });
+      if (!r.ok) throw new Error(r.error || "تعذر الحذف.");
+      showToast(r.message, "ok");
+      await loadCurrentData();
+    } catch (e) {
+      showToast(e.message, "error");
     }
   }
 
