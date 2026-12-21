@@ -32,27 +32,20 @@
       <div class="card">
         <form id="loginForm" autocomplete="on">
           <div class="field">
-            <label for="loginIdentifier">البريد الإلكتروني أو رقم الموبايل أو الاسم</label>
-            <input id="loginIdentifier" class="input" type="text" placeholder="مثال: 010xxxxxxxx أو البريد المسجل" required />
+            <label for="loginIdentifier">رقم الموبايل (أو البريد الإلكتروني / الاسم)</label>
+            <input id="loginIdentifier" class="input" type="text" autocomplete="username" placeholder="مثال: 010xxxxxxxx" required />
           </div>
           <div class="field">
             <label for="loginPin">رمز الدخول الشخصي (PIN)</label>
-            <input id="loginPin" class="input" type="password" inputmode="numeric" maxlength="6" placeholder="4 أرقام" required />
+            <input id="loginPin" class="input" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" placeholder="4 أرقام" required />
           </div>
           <button id="loginSubmitBtn" type="submit" class="btn btn-primary">تسجيل الدخول</button>
         </form>
 
-        <div class="divider-text">أو جرّب التطبيق فوراً (وضع التجربة بدون ربط)</div>
-        <div class="demo-login-grid">
-          <button type="button" class="btn btn-soft btn-sm" id="demoTechBtn" style="width:100%;">دخول فني تجريبي</button>
-          <button type="button" class="btn btn-outline btn-sm" id="demoManagerBtn" style="width:100%;">دخول مدير تجريبي</button>
+        <div class="hint-box" id="loginModeHint" style="text-align:center;">
+          أدخل رقم موبايلك المسجّل ورمز الدخول (PIN).<br />
+          لاستعادة الرمز أو إضافة موظف، تواصل مع رئيس قسم الدعم الفني.
         </div>
-        <div class="hint-box" id="loginModeHint">
-          الوضع الحالي: <strong>تجريبي</strong> — لتشغيله على الشيت الحقيقي أضف رابط Apps Script من زر الإعدادات بالأسفل.
-        </div>
-        <button type="button" id="openApiConfigFromLogin" class="btn btn-outline btn-sm" style="width:100%;margin-top:8px;">
-          ⚙️ إعداد رابط الـ API والإشعارات
-        </button>
       </div>
     </section>
 

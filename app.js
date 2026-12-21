@@ -29,7 +29,8 @@
   const STORAGE_KEYS = {
     API_URL: "beheira_api_url",
     ONESIGNAL_ID: "beheira_onesignal_id",
-    SESSION: "beheira_session"
+    SESSION: "beheira_session",
+    DATA_CACHE: "beheira_data_cache_v1"
   };
 
   let deferredInstallPrompt = null;
@@ -75,7 +76,39 @@
   function saveSession(s) {
     state.session = s;
     if (s) localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(s));
-    else localStorage.removeItem(STORAGE_KEYS.SESSION);
+    else {
+      localStorage.removeItem(STORAGE_KEYS.SESSION);
+      localStorage.removeItem(STORAGE_KEYS.DATA_CACHE);
+    }
+  }
+
+  function loadDataCache() {
+    try {
+      if (!state.session || state.demoMode) return;
+      const raw = localStorage.getItem(STORAGE_KEYS.DATA_CACHE);
+      if (!raw) return;
+      const c = JSON.parse(raw);
+      if (!c || c.owner !== state.session.user.name) return;
+      if (state.session.user.role === "manager") {
+        if (c.adminDash) state.adminDash = c.adminDash;
+        if (c.adminUsers) state.adminUsers = c.adminUsers;
+      } else {
+        if (c.mySummary) state.mySummary = c.mySummary;
+      }
+    } catch (e) {}
+  }
+
+  function saveDataCache() {
+    try {
+      if (!state.session || state.demoMode) return;
+      localStorage.setItem(STORAGE_KEYS.DATA_CACHE, JSON.stringify({
+        owner: state.session.user.name,
+        adminDash: state.adminDash,
+        adminUsers: state.adminUsers,
+        mySummary: state.mySummary,
+        savedAt: Date.now()
+      }));
+    } catch (e) {}
   }
 
   function todayYmd() {
@@ -268,27 +301,41 @@
 
     try {
       if (state.session.user.role === "manager") {
-        const res = await apiGet({
+        const dashPromise = apiGet({
           action: "adminDashboard",
           token: state.session.token,
           from: state.reportFrom,
           to: state.reportTo
         });
+        const usersPromise = apiGet({
+          action: "adminUsers",
+          token: state.session.token
+        }).catch(function () { return null; });
+
+        const res = await dashPromise;
         if (!res.ok) throw new Error(res.error || "تعذر تحميل لوحة المدير.");
         state.adminDash = res;
-        try {
-          const ures = await apiGet({ action: "adminUsers", token: state.session.token });
-          if (ures.ok) state.adminUsers = ures.users || [];
-        } catch (ue) {}
+        saveDataCache();
+        render();
+
+        usersPromise.then(function (ures) {
+          if (ures && ures.ok) {
+            state.adminUsers = ures.users || [];
+            saveDataCache();
+            if (state.activeTab === "team") render();
+          }
+        });
+        return;
       } else {
         const res = await apiGet({ action: "mySummary", token: state.session.token });
         if (!res.ok) throw new Error(res.error || "تعذر تحميل بياناتك.");
         state.mySummary = res;
+        saveDataCache();
       }
       render();
     } catch (e) {
       showToast(e.message, "error");
-      if (e.message.includes("الجلسة")) {
+      if (e.message.includes("الجلسة") || e.message.includes("غير موجود أو موقوف")) {
         logout();
       }
     }
@@ -417,11 +464,13 @@
       state.demoMode = false;
       saveSession({ token: res.token, user: res.user, offices: res.offices || [] });
       state.activeTab = res.user.role === "manager" ? "today" : "checkin";
+      btn.disabled = false;
+      btn.textContent = "تسجيل الدخول";
       showToast("أهلاً بك يا " + res.user.name, "ok");
-      await loadCurrentData();
+      render();
+      loadCurrentData();
     } catch (err) {
       showToast(err.message, "error");
-    } finally {
       btn.disabled = false;
       btn.textContent = "تسجيل الدخول";
     }
@@ -445,10 +494,11 @@
   // ---------- Render Views ----------
   function renderLoginModeHint() {
     const el = $("loginModeHint");
+    if (!el) return;
     if (state.apiUrl) {
-      el.innerHTML = 'الوضع الحالي: <strong>متصل بالشيت الحقيقي</strong> — أدخل بريدك أو رقم موبايلك + رمز PIN.';
+      el.innerHTML = 'أدخل رقم موبايلك المسجّل ورمز الدخول (PIN).<br />لاستعادة الرمز أو إضافة موظف، تواصل مع رئيس قسم الدعم الفني.';
     } else {
-      el.innerHTML = 'الوضع الحالي: <strong>تجريبي</strong> — لتشغيله على الشيت الحقيقي أضف رابط Apps Script من زر الإعدادات بالأسفل.';
+      el.innerHTML = 'الوضع الحالي غير متصل بالسيرفر — راجع رئيس القسم.';
     }
   }
 
@@ -1248,34 +1298,40 @@
   // ---------- Global Wiring ----------
   function init() {
     $("loginForm").addEventListener("submit", handleLogin);
-    $("demoTechBtn").addEventListener("click", function () { enterDemo("tech"); });
-    $("demoManagerBtn").addEventListener("click", function () { enterDemo("manager"); });
+    if ($("demoTechBtn")) $("demoTechBtn").addEventListener("click", function () { enterDemo("tech"); });
+    if ($("demoManagerBtn")) $("demoManagerBtn").addEventListener("click", function () { enterDemo("manager"); });
     $("logoutBtn").addEventListener("click", logout);
     $("refreshBtn").addEventListener("click", loadCurrentData);
     $("goSettingsFromBar").addEventListener("click", function () { state.activeTab = "settings"; render(); });
 
-    $("openApiConfigFromLogin").addEventListener("click", function () {
-      $("modalApiUrl").value = state.apiUrl;
-      $("modalOneSignalId").value = state.oneSignalAppId;
-      $("configModal").classList.remove("hidden");
-    });
-    $("closeConfigModal").addEventListener("click", function () { $("configModal").classList.add("hidden"); });
-    $("saveModalConfig").addEventListener("click", function () {
-      state.apiUrl = $("modalApiUrl").value.trim().replace(/\/$/, "");
-      state.oneSignalAppId = $("modalOneSignalId").value.trim();
-      localStorage.setItem(STORAGE_KEYS.API_URL, state.apiUrl);
-      localStorage.setItem(STORAGE_KEYS.ONESIGNAL_ID, state.oneSignalAppId);
-      $("configModal").classList.add("hidden");
-      showToast("تم حفظ الإعدادات ✅", "ok");
-      renderLoginModeHint();
-    });
-    $("clearModalConfig").addEventListener("click", function () {
-      state.apiUrl = "";
-      localStorage.removeItem(STORAGE_KEYS.API_URL);
-      $("modalApiUrl").value = "";
-      $("configModal").classList.add("hidden");
-      renderLoginModeHint();
-    });
+    if ($("openApiConfigFromLogin")) {
+      $("openApiConfigFromLogin").addEventListener("click", function () {
+        $("modalApiUrl").value = state.apiUrl;
+        $("modalOneSignalId").value = state.oneSignalAppId;
+        $("configModal").classList.remove("hidden");
+      });
+    }
+    if ($("closeConfigModal")) $("closeConfigModal").addEventListener("click", function () { $("configModal").classList.add("hidden"); });
+    if ($("saveModalConfig")) {
+      $("saveModalConfig").addEventListener("click", function () {
+        state.apiUrl = $("modalApiUrl").value.trim().replace(/\/$/, "");
+        state.oneSignalAppId = $("modalOneSignalId").value.trim();
+        localStorage.setItem(STORAGE_KEYS.API_URL, state.apiUrl);
+        localStorage.setItem(STORAGE_KEYS.ONESIGNAL_ID, state.oneSignalAppId);
+        $("configModal").classList.add("hidden");
+        showToast("تم حفظ الإعدادات ✅", "ok");
+        renderLoginModeHint();
+      });
+    }
+    if ($("clearModalConfig")) {
+      $("clearModalConfig").addEventListener("click", function () {
+        state.apiUrl = "";
+        localStorage.removeItem(STORAGE_KEYS.API_URL);
+        $("modalApiUrl").value = "";
+        $("configModal").classList.add("hidden");
+        renderLoginModeHint();
+      });
+    }
 
     window.addEventListener("beforeinstallprompt", function (e) {
       e.preventDefault();
@@ -1292,6 +1348,8 @@
     if (state.session) {
       state.demoMode = !!state.session.demo;
       state.activeTab = state.session.user.role === "manager" ? "today" : "checkin";
+      loadDataCache();
+      render();
       loadCurrentData();
     } else {
       render();
