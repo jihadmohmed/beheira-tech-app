@@ -932,8 +932,19 @@
         state.reportFrom = $("reportFrom").value;
         state.reportTo = $("reportTo").value;
         state.reportEmp = $("reportEmp").value;
-        if (!state.demoMode) await loadCurrentData();
-        else render();
+        if (!state.demoMode) {
+          applyBtn.disabled = true;
+          applyBtn.textContent = "جاري التحميل...";
+          try {
+            await loadCurrentData();
+            showToast("تم تحديث التقرير ✅", "ok");
+          } finally {
+            const b = $("applyReportFilter");
+            if (b) { b.disabled = false; b.textContent = "عرض النتائج"; }
+          }
+        } else {
+          render();
+        }
       });
     }
     const empSel = $("reportEmp");
@@ -1302,7 +1313,18 @@
     if ($("demoTechBtn")) $("demoTechBtn").addEventListener("click", function () { enterDemo("tech"); });
     if ($("demoManagerBtn")) $("demoManagerBtn").addEventListener("click", function () { enterDemo("manager"); });
     $("logoutBtn").addEventListener("click", logout);
-    $("refreshBtn").addEventListener("click", loadCurrentData);
+    $("refreshBtn").addEventListener("click", async function () {
+      const btn = $("refreshBtn");
+      btn.disabled = true;
+      btn.style.opacity = "0.55";
+      try {
+        await loadCurrentData();
+        showToast("تم تحديث البيانات ✅", "ok");
+      } finally {
+        btn.disabled = false;
+        btn.style.opacity = "1";
+      }
+    });
     $("goSettingsFromBar").addEventListener("click", function () { state.activeTab = "settings"; render(); });
 
     if ($("openApiConfigFromLogin")) {
