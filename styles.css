@@ -717,9 +717,17 @@ textarea {
 /* ---------- Date Filter Row ---------- */
 .date-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px;
   margin-bottom: 10px;
+}
+
+.date-grid > *,
+.date-grid .input {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 12.5px;
+  padding: 10px 8px;
 }
 
 /* ---------- Bottom Navigation ---------- */
