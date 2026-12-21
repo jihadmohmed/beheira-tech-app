@@ -24,6 +24,8 @@
     "وائل السبكي": ["ابوالمطامير", "ابوالمطامير فرعى", "الغيته", "كوم الفرج", "زاويه صقر", "جناكليس", "رواد السلام", "الحرية", "لحوم", "نوباسيد", "المهدية", "مجمع زاويه صقر", "مجمع كوم الفرج", "توزيع ابو المطامير"]
   };
 
+  const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbxcmFdqftXaMY-cxaJwSptF5Ghl6uQdM5-l_tzycSwsrpMj96QukjdUIzwo2W3pQcBt/exec";
+
   const STORAGE_KEYS = {
     API_URL: "beheira_api_url",
     ONESIGNAL_ID: "beheira_onesignal_id",
@@ -34,7 +36,7 @@
   let oneSignalReady = false;
 
   const state = {
-    apiUrl: localStorage.getItem(STORAGE_KEYS.API_URL) || "",
+    apiUrl: localStorage.getItem(STORAGE_KEYS.API_URL) || DEFAULT_API_URL,
     oneSignalAppId: localStorage.getItem(STORAGE_KEYS.ONESIGNAL_ID) || "",
     session: loadSession(),
     demoMode: false,
