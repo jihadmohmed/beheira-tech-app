@@ -383,9 +383,14 @@
     render();
   }
 
+  const DEFAULT_ONESIGNAL_APP_ID = "";
+
   function loadOneSignalSdk() {
-    if (!state.oneSignalAppId || oneSignalReady) return Promise.resolve();
-    return new Promise(function (resolve) {
+    const appId = state.oneSignalAppId || DEFAULT_ONESIGNAL_APP_ID;
+    if (!appId || oneSignalReady) return Promise.resolve();
+    if (loadOneSignalSdk._promise) return loadOneSignalSdk._promise;
+
+    loadOneSignalSdk._promise = new Promise(function (resolve) {
       const s = document.createElement("script");
       s.src = "https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js";
       s.defer = true;
@@ -393,12 +398,23 @@
         window.OneSignalDeferred = window.OneSignalDeferred || [];
         window.OneSignalDeferred.push(async function (OneSignal) {
           try {
+            const basePath = new URL("./", window.location.href).pathname;
             await OneSignal.init({
-              appId: state.oneSignalAppId,
+              appId: appId,
               allowLocalhostAsSecureOrigin: true,
+              serviceWorkerParam: { scope: basePath + "push/onesignal/" },
+              serviceWorkerPath: basePath + "push/onesignal/OneSignalSDKWorker.js",
               notifyButton: { enable: false }
             });
             oneSignalReady = true;
+            if (OneSignal.User && OneSignal.User.PushSubscription) {
+              OneSignal.User.PushSubscription.addEventListener("change", function (ev) {
+                const newId = ev && ev.current && ev.current.id ? ev.current.id : "";
+                if (newId && !state.demoMode && state.session) {
+                  apiPost({ action: "registerPush", token: state.session.token, playerId: newId }).catch(function () {});
+                }
+              });
+            }
           } catch (e) {}
           resolve();
         });
@@ -406,6 +422,26 @@
       s.onerror = function () { resolve(); };
       document.head.appendChild(s);
     });
+    return loadOneSignalSdk._promise;
+  }
+
+  async function savePushIdWithRetry(OneSignal) {
+    for (let i = 0; i < 6; i++) {
+      const subId = OneSignal.User && OneSignal.User.PushSubscription ? OneSignal.User.PushSubscription.id : "";
+      if (subId) {
+        if (!state.demoMode && state.session) {
+          const r = await apiPost({ action: "registerPush", token: state.session.token, playerId: subId });
+          if (r.ok) showToast(r.message, "ok");
+          else showToast(r.error || "تعذر حفظ معرّف الإشعارات.", "error");
+        } else {
+          showToast("تم تفعيل OneSignal بنجاح (معرّف مسجل).", "ok");
+        }
+        return true;
+      }
+      await new Promise(function (res) { setTimeout(res, 700); });
+    }
+    showToast("تم تفعيل إذن الإشعارات — انتظر لحظة وسيُحفظ الجهاز تلقائياً.", "ok");
+    return false;
   }
 
   async function enablePushNotifications() {
@@ -413,22 +449,14 @@
       showToast("المتصفح الحالي لا يدعم إشعارات Push.", "error");
       return;
     }
-    if (state.oneSignalAppId) {
+    const appId = state.oneSignalAppId || DEFAULT_ONESIGNAL_APP_ID;
+    if (appId) {
       await loadOneSignalSdk();
       if (window.OneSignalDeferred) {
         window.OneSignalDeferred.push(async function (OneSignal) {
           try {
             await OneSignal.Notifications.requestPermission();
-            const subId = OneSignal.User && OneSignal.User.PushSubscription ? OneSignal.User.PushSubscription.id : "";
-            if (subId && !state.demoMode && state.session) {
-              const r = await apiPost({ action: "registerPush", token: state.session.token, playerId: subId });
-              if (r.ok) showToast(r.message, "ok");
-              else showToast(r.error || "تعذر حفظ معرّف الإشعارات.", "error");
-            } else if (subId) {
-              showToast("تم تفعيل OneSignal بنجاح (معرّف مسجل).", "ok");
-            } else {
-              showToast("تم تفعيل إذن الإشعارات بنجاح.", "ok");
-            }
+            await savePushIdWithRetry(OneSignal);
           } catch (e) {
             showToast("تعذر تفعيل OneSignal: " + e.message, "error");
           }
@@ -1721,7 +1749,7 @@
       navigator.serviceWorker.register("./sw.js").catch(function () {});
     }
 
-    if (state.oneSignalAppId) loadOneSignalSdk();
+    if (state.oneSignalAppId || DEFAULT_ONESIGNAL_APP_ID) loadOneSignalSdk();
 
     if (state.session) {
       state.demoMode = !!state.session.demo;
