@@ -58,6 +58,7 @@
     reportFrom: todayYmd(),
     reportTo: todayYmd(),
     reportEmp: "all",
+    reportStatus: "all", // all | recorded | absent
     expandedPlan: null
   };
 
@@ -706,6 +707,94 @@
       + (rows || '<div class="empty-state">لا توجد نتائج مطابقة للفلتر</div>') + '</div>';
   }
 
+  function normAr(text) {
+    const n = String(text || "")
+      .trim()
+      .replace(/[أإآ]/g, "ا")
+      .replace(/ة/g, "ه")
+      .replace(/ى/g, "ي")
+      .replace(/\s+/g, " ");
+    const map = {
+      "احمد داهش": "احمد الداهش",
+      "احمد مهينا": "احمد مهينه",
+      "بهاء كمال": "بهاء الدين كمال",
+      "محمد صابر": "محمد حفلش"
+    };
+    return map[n] || n;
+  }
+
+  function buildReportEntries(d) {
+    const arDays = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+    const actual = (d.movements || []).map(function (m) {
+      return {
+        date: m.date,
+        day: m.day,
+        time: m.time,
+        name: m.name,
+        location: m.location,
+        reason: m.reason,
+        isLeave: !!m.isLeave,
+        isAbsent: false
+      };
+    });
+
+    // قائمة الفنيين النشطين لمتابعة من لم يسجّل
+    const teamMap = {};
+    (d.teamStatus || []).forEach(function (t) {
+      if (t && t.name) teamMap[normAr(t.name)] = t.name;
+    });
+    const activeNames = Object.values(teamMap);
+
+    // إنشاء خريطة سريعة لمن سجّل في كل يوم
+    const recordedKey = new Set();
+    actual.forEach(function (m) {
+      recordedKey.add(m.date + "|" + normAr(m.name));
+    });
+
+    // حساب أيام العمل الرسمية (الأحد - الخميس) في الفترة المحددة (بحد أقصى 45 يوماً للأداء)
+    const absentEntries = [];
+    if (activeNames.length > 0 && state.reportFrom && state.reportTo && state.reportFrom <= state.reportTo) {
+      const sp = state.reportFrom.split("-").map(Number);
+      const ep = state.reportTo.split("-").map(Number);
+      const cur = new Date(sp[0], sp[1] - 1, sp[2]);
+      const end = new Date(ep[0], ep[1] - 1, ep[2]);
+      let steps = 0;
+      while (cur <= end && steps < 45) {
+        const dow = cur.getDay(); // 0=الأحد ... 4=الخميس, 5=الجمعة, 6=السبت
+        if (dow !== 5 && dow !== 6) {
+          const ymd = cur.getFullYear() + "-" + String(cur.getMonth() + 1).padStart(2, "0") + "-" + String(cur.getDate()).padStart(2, "0");
+          const dayName = arDays[dow];
+          activeNames.forEach(function (nm) {
+            const key = ymd + "|" + normAr(nm);
+            if (!recordedKey.has(key)) {
+              absentEntries.push({
+                date: ymd,
+                day: dayName,
+                time: "-",
+                name: nm,
+                location: "لم يتم التسجيل",
+                reason: "-",
+                isLeave: false,
+                isAbsent: true
+              });
+            }
+          });
+        }
+        cur.setDate(cur.getDate() + 1);
+        steps++;
+      }
+    }
+
+    // دمج وترتيب: الأحدث أولاً، وفي نفس اليوم المسجلون أولاً ثم غير المسجلين
+    const combined = actual.concat(absentEntries);
+    combined.sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      if (a.isAbsent !== b.isAbsent) return a.isAbsent ? 1 : -1;
+      return String(a.name).localeCompare(String(b.name), "ar");
+    });
+    return combined;
+  }
+
   function viewAdminReports() {
     const d = state.adminDash;
     if (!d) return '<div class="card empty-state">جاري التحميل...</div>';
@@ -714,11 +803,27 @@
     (d.teamStatus || []).forEach(function (t) { if (t.name) namesSet.add(t.name); });
     (d.movements || []).forEach(function (m) { if (m.name) namesSet.add(m.name); });
     const names = Array.from(namesSet);
-    const filtered = state.reportEmp === "all"
-      ? d.movements
-      : d.movements.filter(function (m) { return m.name === state.reportEmp; });
+
+    const allEntries = buildReportEntries(d);
+    const empFiltered = state.reportEmp === "all"
+      ? allEntries
+      : allEntries.filter(function (m) { return normAr(m.name) === normAr(state.reportEmp); });
+
+    const recCount = empFiltered.filter(function (m) { return !m.isAbsent; }).length;
+    const absCount = empFiltered.filter(function (m) { return m.isAbsent; }).length;
+
+    const filtered = empFiltered.filter(function (m) {
+      if (state.reportStatus === "recorded") return !m.isAbsent;
+      if (state.reportStatus === "absent") return m.isAbsent;
+      return true;
+    });
 
     const rows = filtered.map(function (m) {
+      if (m.isAbsent) {
+        return '<div class="list-item"><div class="list-main"><div class="title" style="color:var(--danger);">' + escapeHtml(m.name) + '</div>'
+          + '<div class="sub">لم يتم التسجيل — ' + escapeHtml(m.day) + '</div></div>'
+          + '<div class="list-side"><span class="badge badge-absent">لم يسجل</span><span class="time-txt">' + escapeHtml(m.date) + '</span></div></div>';
+      }
       return '<div class="list-item"><div class="list-main"><div class="title">' + escapeHtml(m.name) + '</div>'
         + '<div class="sub">' + escapeHtml(m.location) + (m.reason && m.reason !== "-" ? " • " + escapeHtml(m.reason) : "") + '</div></div>'
         + '<div class="list-side"><span class="badge ' + (m.isLeave ? "badge-leave" : "badge-ok") + '">' + (m.isLeave ? "إجازة" : "عمل") + '</span><span class="time-txt">' + escapeHtml(m.date) + ' ' + escapeHtml(m.time) + '</span></div></div>';
@@ -737,8 +842,13 @@
       + '<button type="button" id="applyReportFilter" class="btn btn-primary" style="flex:1;width:auto;">عرض النتائج</button>'
       + '<button type="button" id="exportCsvBtn" class="btn btn-soft" style="width:auto;">تصدير CSV</button>'
       + '</div></div>'
-      + '<div class="card"><h2 class="card-title">النتائج (' + filtered.length + ' حركة)</h2>'
-      + (rows || '<div class="empty-state">لا توجد حركات في الفترة المحددة</div>') + '</div>';
+      + '<div class="filter-row">'
+      + '<button type="button" class="pill ' + (state.reportStatus === "all" ? "active" : "") + '" data-rfilter="all">الكل (' + empFiltered.length + ')</button>'
+      + '<button type="button" class="pill ' + (state.reportStatus === "recorded" ? "active" : "") + '" data-rfilter="recorded">مسجل (' + recCount + ')</button>'
+      + '<button type="button" class="pill ' + (state.reportStatus === "absent" ? "active" : "") + '" data-rfilter="absent">لم يسجل (' + absCount + ')</button>'
+      + '</div>'
+      + '<div class="card"><h2 class="card-title">النتائج (' + filtered.length + ' سجل)</h2>'
+      + (rows || '<div class="empty-state">لا توجد نتائج في الفترة المحددة</div>') + '</div>';
   }
 
   function viewAdminTeam() {
@@ -808,6 +918,7 @@
 
   // ---------- Settings & Push Testing ----------
   function viewSettings() {
+    const isManager = state.session && state.session.user && state.session.user.role === "manager";
     const perm = getNotificationPermissionState();
     const permBadge = perm === "granted"
       ? '<span class="badge badge-ok">مفعّلة على هذا الجهاز ✅</span>'
@@ -829,6 +940,20 @@
         + '</div><button type="button" id="changePinBtn" class="btn btn-outline">حفظ الرمز الجديد</button></div>'
       : '';
 
+    // إعدادات الـ API و OneSignal تظهر للمدير فقط (حماية ومنع العبث بالربط)
+    const apiConfigCard = isManager
+      ? '<div class="card">'
+        + '<h2 class="card-title">ربط Google Sheet API و OneSignal <span class="badge badge-warn">مدير فقط</span></h2>'
+        + '<div class="field"><label for="cfgApiUrl">رابط Google Apps Script Web App (/exec)</label>'
+        + '<input id="cfgApiUrl" type="url" dir="ltr" class="input" placeholder="https://script.google.com/macros/s/.../exec" value="' + escapeHtml(state.apiUrl) + '" /></div>'
+        + '<div class="field"><label for="cfgOneSignal">OneSignal App ID (اختياري للإشعارات عن بُعد)</label>'
+        + '<input id="cfgOneSignal" type="text" dir="ltr" class="input" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" value="' + escapeHtml(state.oneSignalAppId) + '" /></div>'
+        + '<div style="display:flex;gap:8px;">'
+        + '<button type="button" id="saveSettingsBtn" class="btn btn-primary" style="flex:1;width:auto;">حفظ الإعدادات</button>'
+        + '<button type="button" id="testApiBtn" class="btn btn-outline" style="width:auto;">فحص الربط</button>'
+        + '</div></div>'
+      : '';
+
     return '<div class="card">'
       + '<h2 class="card-title">اختبار إشعارات الموبايل ' + permBadge + '</h2>'
       + '<div class="setting-actions">'
@@ -838,16 +963,7 @@
       + '</div>'
       + '<div class="hint-box">ملاحظة مهمة: عشان إشعارات Push توصل حتى والتطبيق مقفول على أندرويد، ثبّت التطبيق من Chrome ← «إضافة إلى الشاشة الرئيسية»، وبعدها اضغط زر التفعيل.</div>'
       + '</div>'
-      + '<div class="card">'
-      + '<h2 class="card-title">ربط Google Sheet API و OneSignal</h2>'
-      + '<div class="field"><label for="cfgApiUrl">رابط Google Apps Script Web App (/exec)</label>'
-      + '<input id="cfgApiUrl" type="url" dir="ltr" class="input" placeholder="https://script.google.com/macros/s/.../exec" value="' + escapeHtml(state.apiUrl) + '" /></div>'
-      + '<div class="field"><label for="cfgOneSignal">OneSignal App ID (اختياري للإشعارات عن بُعد)</label>'
-      + '<input id="cfgOneSignal" type="text" dir="ltr" class="input" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" value="' + escapeHtml(state.oneSignalAppId) + '" /></div>'
-      + '<div style="display:flex;gap:8px;">'
-      + '<button type="button" id="saveSettingsBtn" class="btn btn-primary" style="flex:1;width:auto;">حفظ الإعدادات</button>'
-      + '<button type="button" id="testApiBtn" class="btn btn-outline" style="width:auto;">فحص الربط</button>'
-      + '</div></div>'
+      + apiConfigCard
       + changePinCard;
   }
 
@@ -953,6 +1069,12 @@
     }
     const csvBtn = $("exportCsvBtn");
     if (csvBtn) csvBtn.addEventListener("click", exportReportsCsv);
+    document.querySelectorAll(".pill[data-rfilter]").forEach(function (pill) {
+      pill.addEventListener("click", function () {
+        state.reportStatus = pill.getAttribute("data-rfilter");
+        render();
+      });
+    });
 
     // Plan expand
     document.querySelectorAll(".plan-card[data-plan-emp]").forEach(function (card) {
@@ -1291,10 +1413,19 @@
   function exportReportsCsv() {
     const d = state.adminDash;
     if (!d) return;
-    const rows = state.reportEmp === "all" ? d.movements : d.movements.filter(function (m) { return m.name === state.reportEmp; });
-    const header = ["التاريخ", "اليوم", "الوقت", "الاسم", "مقر التواجد / الحالة", "ملاحظات"];
+    const allEntries = buildReportEntries(d);
+    const empFiltered = state.reportEmp === "all"
+      ? allEntries
+      : allEntries.filter(function (m) { return normAr(m.name) === normAr(state.reportEmp); });
+    const rows = empFiltered.filter(function (m) {
+      if (state.reportStatus === "recorded") return !m.isAbsent;
+      if (state.reportStatus === "absent") return m.isAbsent;
+      return true;
+    });
+    const header = ["التاريخ", "اليوم", "الوقت", "الاسم", "الحالة", "مقر التواجد / الحالة", "ملاحظات"];
     const csvRows = [header].concat(rows.map(function (r) {
-      return [r.date, r.day, r.time, r.name, r.location, r.reason].map(function (v) {
+      const st = r.isAbsent ? "لم يسجل" : (r.isLeave ? "إجازة" : "عمل");
+      return [r.date, r.day, r.time, r.name, st, r.location, r.reason].map(function (v) {
         return '"' + String(v || "").replace(/"/g, '""') + '"';
       });
     }));
