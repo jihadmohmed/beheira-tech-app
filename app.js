@@ -59,6 +59,8 @@
     reportTo: todayYmd(),
     reportEmp: "all",
     reportStatus: "all", // all | recorded | absent
+    reportScope: "all", // all | region | external
+    reportSort: "region", // region | time | alpha | location | signOffice
     expandedPlan: null
   };
 
@@ -666,6 +668,48 @@
       + '<div class="tag-list">' + (done.length ? done.map(function (o) { return '<span class="mini-tag done">✓ ' + escapeHtml(o.name) + '</span>'; }).join("") : '<div class="empty-state">لم تُسجّل زيارات بعد هذا الشهر</div>') + '</div></div>';
   }
 
+  const DEFAULT_REGION_NAMES = new Set([
+    "ايمن الخولي",
+    "وجيه ابو زيد",
+    "كريم عاشور",
+    "احمد اللقاني",
+    "حماده المتيني",
+    "وائل السبكي"
+  ]);
+
+  function getUserSignInfo(name) {
+    const norm = normAr(name);
+    const uList = state.adminUsers || [];
+    const u = uList.find(function (x) { return normAr(x.name) === norm; });
+    const tList = (state.adminDash && state.adminDash.teamStatus) ? state.adminDash.teamStatus : [];
+    const t = tList.find(function (x) { return normAr(x.name) === norm; });
+
+    let signOffice = (u && u.signOffice) ? u.signOffice : ((t && t.signOffice) ? t.signOffice : "");
+    let isRegion;
+    if (signOffice) {
+      const ns = normAr(signOffice);
+      isRegion = (ns === "المنطقه" || ns === "منطقه" || ns.indexOf("مقر المنطقه") !== -1);
+    } else if (u && typeof u.isRegion === "boolean") {
+      isRegion = u.isRegion;
+      signOffice = isRegion ? "المنطقة" : "خارج المنطقة";
+    } else if (t && typeof t.isRegion === "boolean") {
+      isRegion = t.isRegion;
+      signOffice = isRegion ? "المنطقة" : "خارج المنطقة";
+    } else {
+      isRegion = DEFAULT_REGION_NAMES.has(norm);
+      signOffice = isRegion ? "المنطقة" : "خارج المنطقة";
+    }
+    return { signOffice: signOffice, isRegion: isRegion };
+  }
+
+  function formatSignTag(signInfo) {
+    if (signInfo.isRegion) return '<span class="region-tag">★ المنطقة</span>';
+    if (signInfo.signOffice && signInfo.signOffice !== "خارج المنطقة") {
+      return '<span class="office-tag">📍 ' + escapeHtml(signInfo.signOffice) + '</span>';
+    }
+    return '';
+  }
+
   // ---------- Manager Views ----------
   function viewAdminToday() {
     const d = state.adminDash;
@@ -673,18 +717,26 @@
 
     const list = d.teamStatus.filter(function (t) {
       return state.adminFilter === "all" || t.status === state.adminFilter;
+    }).slice().sort(function (a, b) {
+      const sa = getUserSignInfo(a.name).isRegion;
+      const sb = getUserSignInfo(b.name).isRegion;
+      if (sa !== sb) return sa ? -1 : 1;
+      return String(a.name).localeCompare(String(b.name), "ar");
     });
 
     const lateList = d.teamStatus.filter(function (t) { return t.status === "absent"; });
 
     const rows = list.map(function (t) {
+      const sign = getUserSignInfo(t.name);
       const badgeCls = t.status === "present" ? "badge-ok" : (t.status === "leave" ? "badge-leave" : "badge-absent");
       const badgeLbl = t.status === "present" ? "مسجل" : (t.status === "leave" ? "إجازة" : "لم يسجل");
       const remindBtn = t.status === "absent"
         ? '<button type="button" class="btn btn-danger-soft btn-sm remind-one-btn" data-name="' + escapeHtml(t.name) + '">🔔 تنبيه</button>'
         : '<span class="time-txt">' + escapeHtml(t.time) + '</span>';
-      return '<div class="list-item"><div class="list-main"><div class="title">' + escapeHtml(t.name) + (t.hasPush ? ' <span title="مفعل الإشعارات" style="font-size:11px;">🔔</span>' : '') + '</div>'
-        + '<div class="sub">' + escapeHtml(t.location) + (t.reason && t.reason !== "-" ? " • " + escapeHtml(t.reason) : "") + '</div></div>'
+      return '<div class="list-item ' + (sign.isRegion ? "region-row" : "") + '"><div class="list-main"><div class="title">'
+        + escapeHtml(t.name) + formatSignTag(sign)
+        + (t.hasPush ? ' <span title="مفعل الإشعارات" style="font-size:11px;">🔔</span>' : '') + '</div>'
+        + '<div class="sub">' + escapeHtml(t.location) + (t.reason && t.reason !== "-" ? " • " + escapeHtml(cleanReason(t.reason)) : "") + '</div></div>'
         + '<div class="list-side"><span class="badge ' + badgeCls + '">' + badgeLbl + '</span>' + remindBtn + '</div></div>';
     }).join("");
 
@@ -703,7 +755,7 @@
       + '<button type="button" class="pill ' + (state.adminFilter === "present" ? "active" : "") + '" data-filter="present">مسجل (' + d.kpis.present + ')</button>'
       + '<button type="button" class="pill ' + (state.adminFilter === "leave" ? "active" : "") + '" data-filter="leave">إجازة (' + d.kpis.leave + ')</button>'
       + '</div>'
-      + '<div class="card"><h2 class="card-title"><span>تمام اليوم (<span dir="ltr">' + escapeHtml(d.todayDate) + '</span>)</span></h2>'
+      + '<div class="card"><h2 class="card-title"><span>تمام اليوم (<span dir="ltr">' + escapeHtml(d.todayDate) + '</span>)</span><span class="region-tag">★ المنطقة أولاً</span></h2>'
       + (rows || '<div class="empty-state">لا توجد نتائج مطابقة للفلتر</div>') + '</div>';
   }
 
@@ -793,14 +845,56 @@
       }
     }
 
-    // دمج وترتيب: الأحدث أولاً، وفي نفس اليوم المسجلون أولاً ثم غير المسجلين
-    const combined = actual.concat(absentEntries);
-    combined.sort(function (a, b) {
-      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
-      if (a.isAbsent !== b.isAbsent) return a.isAbsent ? 1 : -1;
-      return String(a.name).localeCompare(String(b.name), "ar");
+    // إرفاق بيانات مقر التوقيع لكل صف
+    const combined = actual.concat(absentEntries).map(function (m) {
+      const sign = getUserSignInfo(m.name);
+      return Object.assign({}, m, { signOffice: sign.signOffice, isRegion: sign.isRegion });
     });
     return combined;
+  }
+
+  function parseTimeMinutes(timeStr) {
+    if (!timeStr || timeStr === "-") return 99999;
+    const s = String(timeStr).trim();
+    const m = s.match(/(\d{1,2}):(\d{2})/);
+    if (!m) return 99999;
+    let h = parseInt(m[1], 10);
+    const min = parseInt(m[2], 10);
+    const isPm = /PM|م/i.test(s);
+    const isAm = /AM|ص/i.test(s);
+    if (isPm && h < 12) h += 12;
+    if (isAm && h === 12) h = 0;
+    return h * 60 + min;
+  }
+
+  function sortReportEntries(list) {
+    const mode = state.reportSort || "region";
+    return list.slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      if (mode === "region") {
+        if (a.isRegion !== b.isRegion) return a.isRegion ? -1 : 1;
+        if (a.isAbsent !== b.isAbsent) return a.isAbsent ? 1 : -1;
+        return String(a.name).localeCompare(String(b.name), "ar");
+      }
+      if (mode === "time") {
+        if (a.isAbsent !== b.isAbsent) return a.isAbsent ? 1 : -1;
+        return parseTimeMinutes(a.time) - parseTimeMinutes(b.time);
+      }
+      if (mode === "alpha") {
+        return String(a.name).localeCompare(String(b.name), "ar");
+      }
+      if (mode === "location") {
+        if (a.isAbsent !== b.isAbsent) return a.isAbsent ? 1 : -1;
+        return String(a.location).localeCompare(String(b.location), "ar");
+      }
+      if (mode === "signOffice") {
+        if (a.isRegion !== b.isRegion) return a.isRegion ? -1 : 1;
+        const cmp = String(a.signOffice).localeCompare(String(b.signOffice), "ar");
+        if (cmp !== 0) return cmp;
+        return String(a.name).localeCompare(String(b.name), "ar");
+      }
+      return 0;
+    });
   }
 
   function viewAdminReports() {
@@ -817,22 +911,33 @@
       ? allEntries
       : allEntries.filter(function (m) { return normAr(m.name) === normAr(state.reportEmp); });
 
-    const recCount = empFiltered.filter(function (m) { return !m.isAbsent; }).length;
-    const absCount = empFiltered.filter(function (m) { return m.isAbsent; }).length;
+    const regionCount = empFiltered.filter(function (m) { return m.isRegion; }).length;
+    const extCount = empFiltered.filter(function (m) { return !m.isRegion; }).length;
 
-    const filtered = empFiltered.filter(function (m) {
-      if (state.reportStatus === "recorded") return !m.isAbsent;
-      if (state.reportStatus === "absent") return m.isAbsent;
+    const scopeFiltered = empFiltered.filter(function (m) {
+      if (state.reportScope === "region") return m.isRegion;
+      if (state.reportScope === "external") return !m.isRegion;
       return true;
     });
 
+    const recCount = scopeFiltered.filter(function (m) { return !m.isAbsent; }).length;
+    const absCount = scopeFiltered.filter(function (m) { return m.isAbsent; }).length;
+
+    const filtered = sortReportEntries(scopeFiltered.filter(function (m) {
+      if (state.reportStatus === "recorded") return !m.isAbsent;
+      if (state.reportStatus === "absent") return m.isAbsent;
+      return true;
+    }));
+
     const rows = filtered.map(function (m) {
+      const rowCls = m.isRegion ? "list-item region-row" : "list-item";
+      const tag = formatSignTag({ signOffice: m.signOffice, isRegion: m.isRegion });
       if (m.isAbsent) {
-        return '<div class="list-item"><div class="list-main"><div class="title" style="color:var(--danger);">' + escapeHtml(m.name) + '</div>'
+        return '<div class="' + rowCls + '"><div class="list-main"><div class="title" style="color:var(--danger);">' + escapeHtml(m.name) + tag + '</div>'
           + '<div class="sub">لم يتم التسجيل — ' + escapeHtml(m.day) + '</div></div>'
           + '<div class="list-side"><span class="badge badge-absent">لم يسجل</span><span class="time-txt">' + escapeHtml(m.date) + '</span></div></div>';
       }
-      return '<div class="list-item"><div class="list-main"><div class="title">' + escapeHtml(m.name) + '</div>'
+      return '<div class="' + rowCls + '"><div class="list-main"><div class="title">' + escapeHtml(m.name) + tag + '</div>'
         + '<div class="sub">' + escapeHtml(m.location) + (m.reason && m.reason !== "-" ? " • " + escapeHtml(m.reason) : "") + '</div></div>'
         + '<div class="list-side"><span class="badge ' + (m.isLeave ? "badge-leave" : "badge-ok") + '">' + (m.isLeave ? "إجازة" : "عمل") + '</span><span class="time-txt">' + escapeHtml(m.date) + ' ' + escapeHtml(m.time) + '</span></div></div>';
     }).join("");
@@ -843,15 +948,29 @@
       + '<div class="field" style="margin:0;"><label for="reportFrom">من تاريخ</label><input id="reportFrom" type="date" class="input" value="' + escapeHtml(state.reportFrom) + '" /></div>'
       + '<div class="field" style="margin:0;"><label for="reportTo">إلى تاريخ</label><input id="reportTo" type="date" class="input" value="' + escapeHtml(state.reportTo) + '" /></div>'
       + '</div>'
-      + '<div class="field"><label for="reportEmp">الموظف (' + names.length + ')</label><select id="reportEmp" class="select"><option value="all">جميع الموظفين (' + names.length + ')</option>'
+      + '<div class="date-grid" style="margin-bottom:10px;">'
+      + '<div class="field" style="margin:0;"><label for="reportEmp">الموظف (' + names.length + ')</label><select id="reportEmp" class="select"><option value="all">الكل (' + names.length + ')</option>'
       + names.map(function (n) { return '<option value="' + escapeHtml(n) + '" ' + (state.reportEmp === n ? "selected" : "") + '>' + escapeHtml(n) + '</option>'; }).join("")
       + '</select></div>'
+      + '<div class="field" style="margin:0;"><label for="reportSort">الترتيب حسب</label><select id="reportSort" class="select">'
+      + '<option value="region" ' + (state.reportSort === "region" ? "selected" : "") + '>★ المنطقة أولاً</option>'
+      + '<option value="time" ' + (state.reportSort === "time" ? "selected" : "") + '>وقت التسجيل</option>'
+      + '<option value="alpha" ' + (state.reportSort === "alpha" ? "selected" : "") + '>أبجدي (الاسم)</option>'
+      + '<option value="location" ' + (state.reportSort === "location" ? "selected" : "") + '>مقر التواجد</option>'
+      + '<option value="signOffice" ' + (state.reportSort === "signOffice" ? "selected" : "") + '>مقر التوقيع</option>'
+      + '</select></div>'
+      + '</div>'
       + '<div style="display:flex;gap:8px;">'
       + '<button type="button" id="applyReportFilter" class="btn btn-primary" style="flex:1;width:auto;">عرض النتائج</button>'
       + '<button type="button" id="exportCsvBtn" class="btn btn-soft" style="width:auto;">تصدير CSV</button>'
       + '</div></div>'
+      + '<div class="filter-row" style="margin-bottom:6px;">'
+      + '<button type="button" class="pill ' + (state.reportScope === "all" ? "active" : "") + '" data-rscope="all">الكل (' + empFiltered.length + ')</button>'
+      + '<button type="button" class="pill ' + (state.reportScope === "region" ? "active" : "") + '" data-rscope="region">★ المنطقة (' + regionCount + ')</button>'
+      + '<button type="button" class="pill ' + (state.reportScope === "external" ? "active" : "") + '" data-rscope="external">فروع خارجية (' + extCount + ')</button>'
+      + '</div>'
       + '<div class="filter-row">'
-      + '<button type="button" class="pill ' + (state.reportStatus === "all" ? "active" : "") + '" data-rfilter="all">الكل (' + empFiltered.length + ')</button>'
+      + '<button type="button" class="pill ' + (state.reportStatus === "all" ? "active" : "") + '" data-rfilter="all">الكل (' + scopeFiltered.length + ')</button>'
       + '<button type="button" class="pill ' + (state.reportStatus === "recorded" ? "active" : "") + '" data-rfilter="recorded">مسجل (' + recCount + ')</button>'
       + '<button type="button" class="pill ' + (state.reportStatus === "absent" ? "active" : "") + '" data-rfilter="absent">لم يسجل (' + absCount + ')</button>'
       + '</div>'
@@ -860,31 +979,39 @@
   }
 
   function viewAdminTeam() {
-    const list = state.adminUsers || [];
+    const list = (state.adminUsers || []).slice().sort(function (a, b) {
+      if (a.role !== b.role) return a.role === "manager" ? 1 : -1;
+      const sa = getUserSignInfo(a.name).isRegion;
+      const sb = getUserSignInfo(b.name).isRegion;
+      if (sa !== sb) return sa ? -1 : 1;
+      return String(a.name).localeCompare(String(b.name), "ar");
+    });
     const q = state.teamSearch.trim();
     const filtered = q ? list.filter(function (u) { return u.name.includes(q) || (u.email || "").includes(q) || (u.phone || "").includes(q); }) : list;
 
     const activeTechs = list.filter(function (u) { return u.role !== "manager" && u.active; }).length;
     const cards = filtered.map(function (u) {
       const isMgr = u.role === "manager";
+      const sign = getUserSignInfo(u.name);
       const statusBadge = isMgr
         ? '<span class="badge badge-warn">مدير</span>'
         : (u.active ? '<span class="badge badge-ok">نشط</span>' : '<span class="badge badge-absent">موقوف</span>');
       const officeCount = (u.offices || []).length;
       const meta = isMgr
         ? 'حساب إدارة ومتابعة'
-        : ('المكاتب: ' + officeCount + ' • PIN: ' + escapeHtml(u.pin || "****") + (u.hasPush ? ' • 🔔 مفعل' : ''));
+        : ('مقر التوقيع: ' + escapeHtml(sign.signOffice) + ' • المكاتب: ' + officeCount + ' • PIN: ' + escapeHtml(u.pin || "****") + (u.hasPush ? ' • 🔔 مفعل' : ''));
       const actions = isMgr
         ? '<div class="member-actions"><button type="button" class="btn btn-outline btn-sm team-reset-btn" data-name="' + escapeHtml(u.name) + '">🔑 Reset PIN</button></div>'
         : '<div class="member-actions">'
+          + '<button type="button" class="btn btn-soft btn-sm team-sign-btn" data-name="' + escapeHtml(u.name) + '">' + (sign.isRegion ? '★ المنطقة' : '📍 مقر التوقيع') + '</button>'
           + '<button type="button" class="btn btn-soft btn-sm team-offices-btn" data-name="' + escapeHtml(u.name) + '">🏢 المكاتب (' + officeCount + ')</button>'
           + '<button type="button" class="btn btn-outline btn-sm team-reset-btn" data-name="' + escapeHtml(u.name) + '">🔑 Reset PIN</button>'
           + '<button type="button" class="btn btn-outline btn-sm team-toggle-btn" data-name="' + escapeHtml(u.name) + '" data-active="' + (u.active ? "0" : "1") + '">' + (u.active ? "⏸ إيقاف" : "▶ تفعيل") + '</button>'
           + '<button type="button" class="btn btn-danger-soft btn-sm team-delete-btn" data-name="' + escapeHtml(u.name) + '">🗑 حذف</button>'
           + '</div>';
-      return '<div class="card">'
+      return '<div class="card ' + (sign.isRegion && !isMgr ? "region-card" : "") + '">'
         + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">'
-        + '<div><strong style="font-size:14.5px;">' + escapeHtml(u.name) + '</strong><div class="member-meta">' + meta + '</div></div>'
+        + '<div><strong style="font-size:14.5px;">' + escapeHtml(u.name) + (!isMgr ? formatSignTag(sign) : '') + '</strong><div class="member-meta">' + meta + '</div></div>'
         + statusBadge
         + '</div>'
         + actions
@@ -1075,8 +1202,18 @@
     if (empSel) {
       empSel.addEventListener("change", function () { state.reportEmp = empSel.value; render(); });
     }
+    const sortSel = $("reportSort");
+    if (sortSel) {
+      sortSel.addEventListener("change", function () { state.reportSort = sortSel.value; render(); });
+    }
     const csvBtn = $("exportCsvBtn");
     if (csvBtn) csvBtn.addEventListener("click", exportReportsCsv);
+    document.querySelectorAll(".pill[data-rscope]").forEach(function (pill) {
+      pill.addEventListener("click", function () {
+        state.reportScope = pill.getAttribute("data-rscope");
+        render();
+      });
+    });
     document.querySelectorAll(".pill[data-rfilter]").forEach(function (pill) {
       pill.addEventListener("click", function () {
         state.reportStatus = pill.getAttribute("data-rfilter");
@@ -1162,6 +1299,9 @@
     const addBtn = $("openAddUserBtn");
     if (addBtn) addBtn.addEventListener("click", openAddUserModal);
 
+    document.querySelectorAll(".team-sign-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () { openEditSignOfficeModal(btn.getAttribute("data-name")); });
+    });
     document.querySelectorAll(".team-offices-btn").forEach(function (btn) {
       btn.addEventListener("click", function () { openEditOfficesModal(btn.getAttribute("data-name")); });
     });
@@ -1175,6 +1315,77 @@
     });
     document.querySelectorAll(".team-delete-btn").forEach(function (btn) {
       btn.addEventListener("click", function () { handleDeleteUser(btn.getAttribute("data-name")); });
+    });
+  }
+
+  function openEditSignOfficeModal(name) {
+    const user = (state.adminUsers || []).find(function (u) { return u.name === name; });
+    if (!user) return;
+    const sign = getUserSignInfo(name);
+    const offices = Array.isArray(user.offices) ? user.offices : [];
+    const options = [
+      { value: "المنطقة", label: "★ المنطقة (توقيع في مقر المنطقة)" },
+      { value: "خارج المنطقة", label: "خارج المنطقة (عام)" }
+    ].concat(offices.map(function (o) {
+      return { value: o, label: "فرع: " + o };
+    }));
+
+    const hasCurrent = options.some(function (op) { return op.value === sign.signOffice; });
+    if (sign.signOffice && !hasCurrent) {
+      options.push({ value: sign.signOffice, label: sign.signOffice });
+    }
+
+    openAdminModal(
+      '<h2 class="card-title">مقر التوقيع — ' + escapeHtml(name) + ' <button type="button" data-close-modal class="btn btn-outline btn-sm">إلغاء</button></h2>'
+      + '<div class="hint-box" style="margin-top:0;margin-bottom:12px;">اختر <strong>★ المنطقة</strong> ليظهر الموظف في أول التقارير بتمييز ذهبي، أو اختر فرعاً من الفروع التابعة له.</div>'
+      + '<div class="field"><label for="signOfficeSelect">مقر التوقيع</label>'
+      + '<select id="signOfficeSelect" class="select">'
+      + options.map(function (op) {
+        return '<option value="' + escapeHtml(op.value) + '" ' + (op.value === sign.signOffice ? "selected" : "") + '>' + escapeHtml(op.label) + '</option>';
+      }).join("")
+      + '</select></div>'
+      + '<button type="button" id="saveSignOfficeBtn" class="btn btn-primary">حفظ مقر التوقيع</button>'
+    );
+
+    $("saveSignOfficeBtn").addEventListener("click", async function () {
+      const selected = $("signOfficeSelect").value;
+      const btn = $("saveSignOfficeBtn");
+      btn.disabled = true;
+      btn.textContent = "جاري الحفظ...";
+      try {
+        if (state.demoMode) {
+          user.signOffice = selected;
+          user.isRegion = (normAr(selected) === "المنطقه");
+          closeAdminModal();
+          showToast("تم تحديث مقر التوقيع (وضع التجربة) ✅", "ok");
+          render();
+          return;
+        }
+        const r = await apiPost({
+          action: "adminUpdateSignOffice",
+          token: state.session.token,
+          name: name,
+          signOffice: selected
+        });
+        if (!r.ok) throw new Error(r.error || "تعذر حفظ مقر التوقيع.");
+        user.signOffice = r.signOffice;
+        user.isRegion = !!r.isRegion;
+        if (state.adminDash && Array.isArray(state.adminDash.teamStatus)) {
+          const tsItem = state.adminDash.teamStatus.find(function (t) { return normAr(t.name) === normAr(name); });
+          if (tsItem) {
+            tsItem.signOffice = r.signOffice;
+            tsItem.isRegion = !!r.isRegion;
+          }
+        }
+        saveDataCache();
+        closeAdminModal();
+        showToast(r.message, "ok");
+        render();
+      } catch (e) {
+        showToast(e.message, "error");
+        btn.disabled = false;
+        btn.textContent = "حفظ مقر التوقيع";
+      }
     });
   }
 
@@ -1425,15 +1636,20 @@
     const empFiltered = state.reportEmp === "all"
       ? allEntries
       : allEntries.filter(function (m) { return normAr(m.name) === normAr(state.reportEmp); });
-    const rows = empFiltered.filter(function (m) {
+    const scopeFiltered = empFiltered.filter(function (m) {
+      if (state.reportScope === "region") return m.isRegion;
+      if (state.reportScope === "external") return !m.isRegion;
+      return true;
+    });
+    const rows = sortReportEntries(scopeFiltered.filter(function (m) {
       if (state.reportStatus === "recorded") return !m.isAbsent;
       if (state.reportStatus === "absent") return m.isAbsent;
       return true;
-    });
-    const header = ["التاريخ", "اليوم", "الوقت", "الاسم", "الحالة", "مقر التواجد / الحالة", "ملاحظات"];
+    }));
+    const header = ["التاريخ", "اليوم", "الوقت", "الاسم", "مقر التوقيع", "الحالة", "مقر التواجد / الحالة", "ملاحظات"];
     const csvRows = [header].concat(rows.map(function (r) {
       const st = r.isAbsent ? "لم يسجل" : (r.isLeave ? "إجازة" : "عمل");
-      return [r.date, r.day, r.time, r.name, st, r.location, r.reason].map(function (v) {
+      return [r.date, r.day, r.time, r.name, r.signOffice, st, r.location, r.reason].map(function (v) {
         return '"' + String(v || "").replace(/"/g, '""') + '"';
       });
     }));
