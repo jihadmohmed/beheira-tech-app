@@ -723,6 +723,14 @@
     return map[n] || n;
   }
 
+  function cleanReason(str) {
+    if (!str || str === "-") return "-";
+    const parts = String(str).split(/\s*[-|]\s*/).map(function (p) { return p.trim(); }).filter(function (p) {
+      return p && !/\S+@\S+\.\S+/.test(p);
+    });
+    return parts.join(" - ") || "-";
+  }
+
   function buildReportEntries(d) {
     const arDays = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
     const actual = (d.movements || []).map(function (m) {
@@ -732,7 +740,7 @@
         time: m.time,
         name: m.name,
         location: m.location,
-        reason: m.reason,
+        reason: cleanReason(m.reason),
         isLeave: !!m.isLeave,
         isAbsent: false
       };
