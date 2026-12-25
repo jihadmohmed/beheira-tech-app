@@ -944,36 +944,50 @@ textarea {
 
 /* ---------- Cisco Directory ---------- */
 .cisco-card {
-  padding: 12px 14px;
-  margin-bottom: 9px;
+  padding: 15px 15px 13px;
+  margin-bottom: 12px;
+  border-right: 4px solid var(--brand);
+  box-shadow: 0 3px 12px rgba(0, 80, 40, 0.06);
 }
 
 .cisco-top {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 8px;
+  gap: 10px;
+}
+
+.cisco-title-wrap {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
 }
 
 .cisco-title {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 800;
   color: var(--brand-dark);
-  line-height: 1.35;
+  line-height: 1.4;
 }
 
 .cisco-meta {
-  font-size: 11.5px;
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--text-muted);
-  margin-top: 2px;
+  margin-top: 3px;
 }
 
 .cisco-fav-btn {
-  background: transparent;
-  border: none;
-  font-size: 19px;
+  background: #f4f7f5;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 21px;
   line-height: 1;
-  padding: 2px 4px;
+  width: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   color: #cbd5e1;
   flex-shrink: 0;
@@ -981,38 +995,78 @@ textarea {
 
 .cisco-fav-btn.active {
   color: var(--gold);
+  background: var(--gold-soft);
+  border-color: rgba(197, 155, 39, 0.45);
+}
+
+.cisco-info-box {
+  margin-top: 11px;
+  background: #f6faf7;
+  border: 1px solid rgba(0, 127, 62, 0.14);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.cisco-phone-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cisco-phone-lbl {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-muted);
 }
 
 .cisco-phone-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   direction: ltr;
-  margin-top: 8px;
-  padding: 4px 10px;
+  padding: 3px 12px;
   border-radius: 999px;
-  background: var(--brand-soft);
-  border: 1px dashed rgba(0, 127, 62, 0.35);
+  background: #ffffff;
+  border: 1.5px solid rgba(0, 127, 62, 0.28);
   color: var(--brand-dark);
   font-weight: 800;
-  font-size: 13.5px;
-  letter-spacing: 0.03em;
+  font-size: 18px;
+  letter-spacing: 0.04em;
 }
 
 .cisco-email {
-  font-size: 11.5px;
-  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
   direction: ltr;
   text-align: right;
   word-break: break-all;
-  margin-top: 5px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(0, 127, 62, 0.16);
 }
 
 .cisco-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 9px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 11px;
+}
+
+.cisco-actions .btn {
+  width: 100%;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 9px 6px;
+  border-radius: 10px;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
 }
 
 .nav-btn {
