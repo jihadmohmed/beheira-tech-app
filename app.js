@@ -30,7 +30,9 @@
     API_URL: "beheira_api_url",
     ONESIGNAL_ID: "beheira_onesignal_id",
     SESSION: "beheira_session",
-    DATA_CACHE: "beheira_data_cache_v1"
+    DATA_CACHE: "beheira_data_cache_v1",
+    CISCO_CACHE: "beheira_cisco_cache_v1",
+    CISCO_FAVS: "beheira_cisco_favs_v1"
   };
 
   let deferredInstallPrompt = null;
@@ -61,7 +63,17 @@
     reportStatus: "all", // all | recorded | absent
     reportScope: "all", // all | region | external
     reportSort: "region", // region | time | alpha | location | signOffice
-    expandedPlan: null
+    expandedPlan: null,
+    // دليل السيسكو (أوفلاين بعد أول تحميل)
+    ciscoRows: null,
+    ciscoUpdatedAt: "",
+    ciscoLoading: false,
+    ciscoSector: "غرب الدلتا",
+    ciscoRegion: "البحيرة",
+    ciscoQuery: "",
+    ciscoFavOnly: false,
+    ciscoLimit: 40,
+    ciscoFavs: loadCiscoFavs()
   };
 
   // ---------- Helpers ----------
@@ -112,6 +124,72 @@
         savedAt: Date.now()
       }));
     } catch (e) {}
+  }
+
+  function loadCiscoFavs() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.CISCO_FAVS);
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveCiscoFavs() {
+    try {
+      localStorage.setItem(STORAGE_KEYS.CISCO_FAVS, JSON.stringify(state.ciscoFavs));
+    } catch (e) {}
+  }
+
+  function loadCiscoCache() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.CISCO_CACHE);
+      if (!raw) return false;
+      const c = JSON.parse(raw);
+      if (c && Array.isArray(c.rows) && c.rows.length > 0) {
+        state.ciscoRows = c.rows;
+        state.ciscoUpdatedAt = c.updatedAt || "";
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  async function loadCiscoDirectory(forceRefresh) {
+    if (state.ciscoLoading) return;
+    if (!forceRefresh && state.ciscoRows && state.ciscoRows.length > 0) return;
+    if (!forceRefresh && loadCiscoCache()) {
+      render();
+      return;
+    }
+    if (state.demoMode) {
+      showToast("دليل السيسكو متاح بعد تسجيل الدخول الحقيقي.", "error");
+      return;
+    }
+    state.ciscoLoading = true;
+    render();
+    try {
+      const res = await apiGet({
+        action: "ciscoDirectory",
+        token: state.session.token,
+        refresh: forceRefresh ? "1" : "0"
+      });
+      if (!res.ok) throw new Error(res.error || "تعذر تحميل دليل السيسكو.");
+      state.ciscoRows = res.rows || [];
+      state.ciscoUpdatedAt = res.updatedAt || "";
+      try {
+        localStorage.setItem(STORAGE_KEYS.CISCO_CACHE, JSON.stringify({
+          updatedAt: state.ciscoUpdatedAt,
+          rows: state.ciscoRows
+        }));
+      } catch (e2) {}
+      if (forceRefresh) showToast("تم تحديث دليل السيسكو (" + state.ciscoRows.length + " جهة) ✅", "ok");
+    } catch (e) {
+      showToast(e.message, "error");
+    } finally {
+      state.ciscoLoading = false;
+      render();
+    }
   }
 
   function todayYmd() {
@@ -557,7 +635,10 @@
 
     renderNav();
     const mc = $("mainContent");
-    if (state.session.user.role === "manager") {
+    if (state.activeTab === "cisco") {
+      mc.innerHTML = viewCiscoDirectory();
+      if (!state.ciscoRows && !state.ciscoLoading) loadCiscoDirectory(false);
+    } else if (state.session.user.role === "manager") {
       if (state.activeTab === "today") mc.innerHTML = viewAdminToday();
       else if (state.activeTab === "reports") mc.innerHTML = viewAdminReports();
       else if (state.activeTab === "plans") mc.innerHTML = viewAdminPlans();
@@ -579,6 +660,7 @@
           { id: "today", ico: "📋", lbl: "اليوم" },
           { id: "reports", ico: "📊", lbl: "التقارير" },
           { id: "plans", ico: "🎯", lbl: "الخطة" },
+          { id: "cisco", ico: "☎️", lbl: "سيسكو" },
           { id: "team", ico: "👥", lbl: "الفريق" },
           { id: "settings", ico: "⚙️", lbl: "الإعدادات" }
         ]
@@ -586,6 +668,7 @@
           { id: "checkin", ico: "✅", lbl: "تسجيل" },
           { id: "history", ico: "🗓️", lbl: "سجلي" },
           { id: "plan", ico: "🎯", lbl: "خطتي" },
+          { id: "cisco", ico: "☎️", lbl: "سيسكو" },
           { id: "settings", ico: "⚙️", lbl: "الإعدادات" }
         ];
 
@@ -1079,6 +1162,105 @@
       }).join("");
   }
 
+  // ---------- Cisco Directory View ----------
+  function ciscoEntryKey(r) {
+    return (r[0] || "") + "|" + (r[1] || "") + "|" + (r[2] || "") + "|" + (r[3] || "");
+  }
+
+  function viewCiscoDirectory() {
+    if (state.ciscoLoading) {
+      return '<div class="card empty-state">جاري تحميل دليل السيسكو لجميع قطاعات البريد المصري... ⏳<br><span style="font-size:11.5px;color:var(--text-faint);">(سيُحفظ على جهازك للعمل أوفلاين بسرعة فائقة بعد التحميل الأول)</span></div>';
+    }
+    const rows = state.ciscoRows;
+    if (!rows || rows.length === 0) {
+      return '<div class="card empty-state">تعذر تحميل دليل السيسكو حالياً.<div style="margin-top:10px;"><button type="button" id="ciscoRetryBtn" class="btn btn-primary btn-sm">↻ إعادة المحاولة</button></div></div>';
+    }
+
+    const favSet = new Set(state.ciscoFavs || []);
+    const sectorSet = new Set();
+    const regionSet = new Set();
+    rows.forEach(function (r) {
+      if (r[0]) sectorSet.add(r[0]);
+      if (state.ciscoSector === "all" || normAr(r[0]) === normAr(state.ciscoSector)) {
+        if (r[1]) regionSet.add(r[1]);
+      }
+    });
+    const sectors = Array.from(sectorSet).sort(function (a, b) { return a.localeCompare(b, "ar"); });
+    const regions = Array.from(regionSet).sort(function (a, b) { return a.localeCompare(b, "ar"); });
+
+    if (state.ciscoRegion !== "all" && !regions.some(function (x) { return normAr(x) === normAr(state.ciscoRegion); })) {
+      state.ciscoRegion = "all";
+    }
+
+    const qNorm = normAr(state.ciscoQuery);
+    const filtered = rows.filter(function (r) {
+      const key = ciscoEntryKey(r);
+      if (state.ciscoFavOnly && !favSet.has(key)) return false;
+      if (!state.ciscoFavOnly && !qNorm) {
+        if (state.ciscoSector !== "all" && normAr(r[0]) !== normAr(state.ciscoSector)) return false;
+        if (state.ciscoRegion !== "all" && normAr(r[1]) !== normAr(state.ciscoRegion)) return false;
+      } else if (qNorm) {
+        if (state.ciscoSector !== "all" && normAr(r[0]) !== normAr(state.ciscoSector)) return false;
+        if (state.ciscoRegion !== "all" && normAr(r[1]) !== normAr(state.ciscoRegion)) return false;
+        const hay = normAr((r[2] || "") + " " + (r[3] || "") + " " + (r[4] || "") + " " + (r[1] || ""));
+        if (!hay.includes(qNorm)) return false;
+      }
+      return true;
+    });
+
+    const visible = filtered.slice(0, state.ciscoLimit || 40);
+    const cardsHtml = visible.map(function (r) {
+      const key = ciscoEntryKey(r);
+      const isFav = favSet.has(key);
+      const phone = r[3] || "";
+      const email = r[4] || "";
+      const safePhone = phone.replace(/[^\d+]/g, "");
+      return '<div class="card cisco-card">'
+        + '<div class="cisco-top">'
+        + '<div><div class="cisco-title">' + escapeHtml(r[2] || "-") + '</div>'
+        + '<div class="cisco-meta">' + escapeHtml(r[0] || "-") + (r[1] ? " • " + escapeHtml(r[1]) : "") + '</div></div>'
+        + '<button type="button" class="cisco-fav-btn ' + (isFav ? "active" : "") + '" data-cisco-fav="' + escapeHtml(key) + '" aria-label="مفضلة">' + (isFav ? "★" : "☆") + '</button>'
+        + '</div>'
+        + (phone ? '<div class="cisco-phone-chip">☎️ ' + escapeHtml(phone) + '</div>' : '')
+        + (email ? '<div class="cisco-email">✉️ ' + escapeHtml(email) + '</div>' : '')
+        + '<div class="cisco-actions">'
+        + (phone ? '<button type="button" class="btn btn-soft btn-sm cisco-copy-btn" data-copy="' + escapeHtml(phone) + '" data-label="الرقم">نسخ الرقم</button>' : '')
+        + (safePhone ? '<a class="btn btn-outline btn-sm" style="text-decoration:none;" href="tel:' + escapeHtml(safePhone) + '">📞 اتصال</a>' : '')
+        + (email ? '<button type="button" class="btn btn-outline btn-sm cisco-copy-btn" data-copy="' + escapeHtml(email) + '" data-label="البريد">نسخ الإيميل</button>' : '')
+        + '</div></div>';
+    }).join("");
+
+    const moreBtn = filtered.length > visible.length
+      ? '<button type="button" id="ciscoMoreBtn" class="btn btn-soft" style="margin-top:4px;">عرض المزيد (' + (filtered.length - visible.length) + ' متبقي)</button>'
+      : '';
+
+    return '<div class="card">'
+      + '<h2 class="card-title"><span>☎️ دليل السيسكو <span class="badge badge-ok" style="margin-right:4px;">' + rows.length + '</span></span>'
+      + '<button type="button" id="ciscoRefreshBtn" class="btn btn-outline btn-sm">↻ تحديث</button></h2>'
+      + '<div class="date-grid" style="margin-bottom:8px;">'
+      + '<div class="field" style="margin:0;"><label for="ciscoSectorSel">القطاع</label><select id="ciscoSectorSel" class="select">'
+      + '<option value="all" ' + (state.ciscoSector === "all" ? "selected" : "") + '>كل القطاعات</option>'
+      + sectors.map(function (s) { return '<option value="' + escapeHtml(s) + '" ' + (normAr(state.ciscoSector) === normAr(s) ? "selected" : "") + '>' + escapeHtml(s) + '</option>'; }).join("")
+      + '</select></div>'
+      + '<div class="field" style="margin:0;"><label for="ciscoRegionSel">المنطقة</label><select id="ciscoRegionSel" class="select">'
+      + '<option value="all" ' + (state.ciscoRegion === "all" ? "selected" : "") + '>كل المناطق</option>'
+      + regions.map(function (rg) { return '<option value="' + escapeHtml(rg) + '" ' + (normAr(state.ciscoRegion) === normAr(rg) ? "selected" : "") + '>' + escapeHtml(rg) + '</option>'; }).join("")
+      + '</select></div>'
+      + '</div>'
+      + '<div class="field" style="margin-bottom:6px;"><input id="ciscoSearchInput" class="input" type="search" placeholder="ابحث باسم المكتب أو الرقم أو الإيميل..." value="' + escapeHtml(state.ciscoQuery) + '" /></div>'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--text-muted);">'
+      + '<span>النتائج: <strong>' + filtered.length + '</strong></span>'
+      + (state.ciscoUpdatedAt ? '<span dir="ltr">' + escapeHtml(state.ciscoUpdatedAt) + '</span>' : '')
+      + '</div>'
+      + '</div>'
+      + '<div class="filter-row">'
+      + '<button type="button" class="pill ' + (!state.ciscoFavOnly ? "active" : "") + '" data-ciscofavmode="0">الكل</button>'
+      + '<button type="button" class="pill ' + (state.ciscoFavOnly ? "active" : "") + '" data-ciscofavmode="1">★ المفضلة (' + favSet.size + ')</button>'
+      + '</div>'
+      + (cardsHtml || '<div class="card empty-state">لا توجد نتائج مطابقة للبحث</div>')
+      + moreBtn;
+  }
+
   // ---------- Settings & Push Testing ----------
   function viewSettings() {
     const isManager = state.session && state.session.user && state.session.user.role === "manager";
@@ -1326,6 +1508,72 @@
     }
     const addBtn = $("openAddUserBtn");
     if (addBtn) addBtn.addEventListener("click", openAddUserModal);
+
+    // Cisco Directory bindings
+    const cRetry = $("ciscoRetryBtn");
+    if (cRetry) cRetry.addEventListener("click", function () { loadCiscoDirectory(true); });
+    const cRef = $("ciscoRefreshBtn");
+    if (cRef) cRef.addEventListener("click", function () { loadCiscoDirectory(true); });
+    const cSec = $("ciscoSectorSel");
+    if (cSec) {
+      cSec.addEventListener("change", function () {
+        state.ciscoSector = cSec.value;
+        state.ciscoRegion = "all";
+        state.ciscoLimit = 40;
+        render();
+      });
+    }
+    const cReg = $("ciscoRegionSel");
+    if (cReg) {
+      cReg.addEventListener("change", function () {
+        state.ciscoRegion = cReg.value;
+        state.ciscoLimit = 40;
+        render();
+      });
+    }
+    const cSearch = $("ciscoSearchInput");
+    if (cSearch) {
+      cSearch.addEventListener("input", function () {
+        state.ciscoQuery = cSearch.value;
+        state.ciscoLimit = 40;
+        const pos = cSearch.selectionStart;
+        render();
+        const ref = $("ciscoSearchInput");
+        if (ref) { ref.focus(); ref.setSelectionRange(pos, pos); }
+      });
+    }
+    document.querySelectorAll(".pill[data-ciscofavmode]").forEach(function (pill) {
+      pill.addEventListener("click", function () {
+        state.ciscoFavOnly = pill.getAttribute("data-ciscofavmode") === "1";
+        state.ciscoLimit = 40;
+        render();
+      });
+    });
+    document.querySelectorAll(".cisco-fav-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const key = btn.getAttribute("data-cisco-fav");
+        const idx = state.ciscoFavs.indexOf(key);
+        if (idx >= 0) state.ciscoFavs.splice(idx, 1);
+        else state.ciscoFavs.push(key);
+        saveCiscoFavs();
+        render();
+      });
+    });
+    document.querySelectorAll(".cisco-copy-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const val = btn.getAttribute("data-copy");
+        const lbl = btn.getAttribute("data-label") || "";
+        if (navigator.clipboard) navigator.clipboard.writeText(val).catch(function () {});
+        showToast("تم نسخ " + lbl + ": " + val, "ok");
+      });
+    });
+    const cMore = $("ciscoMoreBtn");
+    if (cMore) {
+      cMore.addEventListener("click", function () {
+        state.ciscoLimit = (state.ciscoLimit || 40) + 40;
+        render();
+      });
+    }
 
     document.querySelectorAll(".team-sign-btn").forEach(function (btn) {
       btn.addEventListener("click", function () { openEditSignOfficeModal(btn.getAttribute("data-name")); });

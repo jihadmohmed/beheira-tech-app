@@ -1,0 +1,10 @@
+{
+  "appId": "org.egyptpost.beheira.support",
+  "appName": "دعم البحيرة",
+  "webDir": "www",
+  "server": {
+    "url": "https://jihadmohmed.github.io/beheira-tech-app/",
+    "cleartext": false,
+    "androidScheme": "https"
+  }
+}
