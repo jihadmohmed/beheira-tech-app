@@ -1,4 +1,4 @@
-const CACHE_NAME = "beheira-it-v23";
+const CACHE_NAME = "beheira-it-v24";
 const ASSETS = [
   "./",
   "./index.html",
