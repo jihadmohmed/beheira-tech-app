@@ -105,6 +105,79 @@ jobs:
           print("Generated all official Egypt Post Android launcher icons successfully.")
           EOF
 
+      - name: Fix Android status bar insets and colors (Egypt Post green + white icons)
+        run: |
+          python3 - <<'EOF'
+          import os
+
+          main_activity_path = "android/app/src/main/java/org/egyptpost/beheira/support/MainActivity.java"
+          main_activity_code = """package org.egyptpost.beheira.support;
+
+          import android.graphics.Color;
+          import android.os.Bundle;
+          import android.view.View;
+          import android.view.Window;
+          import androidx.core.graphics.Insets;
+          import androidx.core.view.ViewCompat;
+          import androidx.core.view.WindowCompat;
+          import androidx.core.view.WindowInsetsCompat;
+          import androidx.core.view.WindowInsetsControllerCompat;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  Window window = getWindow();
+                  int brandGreen = Color.parseColor("#007F3E");
+
+                  // Keep content strictly below status bar and above navigation bar
+                  window.setStatusBarColor(brandGreen);
+                  window.setNavigationBarColor(Color.WHITE);
+
+                  WindowInsetsControllerCompat controller =
+                      WindowCompat.getInsetsController(window, window.getDecorView());
+                  if (controller != null) {
+                      controller.setAppearanceLightStatusBars(false); // white clock/battery icons
+                      controller.setAppearanceLightNavigationBars(true); // dark nav bar icons
+                  }
+
+                  View content = findViewById(android.R.id.content);
+                  if (content != null) {
+                      content.setBackgroundColor(brandGreen);
+                      ViewCompat.setOnApplyWindowInsetsListener(content, (v, windowInsets) -> {
+                          Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
+                          v.setPadding(insets.left, insets.top, insets.right, 0);
+                          return windowInsets;
+                      });
+                  }
+              }
+          }
+          """
+          # Remove accidental leading indentation (10 spaces)
+          lines = [line[10:] if line.startswith("          ") else line for line in main_activity_code.splitlines()]
+          os.makedirs(os.path.dirname(main_activity_path), exist_ok=True)
+          with open(main_activity_path, "w", encoding="utf-8") as f:
+              f.write("\n".join(lines) + "\n")
+
+          # Also paint windowBackground/statusBarColor cleanly in styles.xml
+          styles_path = "android/app/src/main/res/values/styles.xml"
+          if os.path.exists(styles_path):
+              with open(styles_path, "r", encoding="utf-8") as f:
+                  xml = f.read()
+              addition = (
+                  '        <item name="android:statusBarColor">#007F3E</item>\n'
+                  '        <item name="android:windowLightStatusBar">false</item>\n'
+                  '        <item name="android:navigationBarColor">#FFFFFF</item>\n'
+              )
+              if 'android:statusBarColor' not in xml and '</style>' in xml:
+                  xml = xml.replace('</style>', addition + '    </style>', 1)
+                  with open(styles_path, "w", encoding="utf-8") as f:
+                      f.write(xml)
+
+          print("Patched MainActivity.java and styles.xml for Android system bars.")
+          EOF
+
       - name: Build Debug APK (installable directly)
         working-directory: android
         run: |

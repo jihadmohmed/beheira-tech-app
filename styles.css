@@ -85,7 +85,7 @@ textarea {
 .topbar {
   background: linear-gradient(135deg, var(--brand) 0%, var(--brand-dark) 100%);
   color: #fff;
-  padding: 12px 16px 13px;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 13px;
   display: flex;
   align-items: center;
   justify-content: space-between;
