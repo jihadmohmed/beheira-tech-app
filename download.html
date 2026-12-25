@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#007F3E" />
+  <meta name="description" content="الصفحة الرسمية لتحميل تطبيق بوابة البريد المصري – دليل السيسكو لجميع الفروع وخدمات الدعم الفني" />
+  <title>تحميل تطبيق بوابة البريد المصري</title>
+  <link rel="icon" type="image/png" href="icon-192.png?v=14" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=14" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --green: #007F3E;
+      --green-dark: #005A2B;
+      --green-soft: #E8F5EE;
+      --gold: #C59B27;
+      --gold-soft: #FBF6E6;
+      --bg: #F3F6F4;
+      --card: #FFFFFF;
+      --line: #DDE5E0;
+      --text: #122119;
+      --muted: #51645B;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Cairo", "Tajawal", "Segoe UI", Tahoma, sans-serif;
+      background:
+        radial-gradient(circle at 85% 10%, rgba(0, 127, 62, 0.12) 0%, transparent 45%),
+        radial-gradient(circle at 15% 85%, rgba(197, 155, 39, 0.12) 0%, transparent 45%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      direction: rtl;
+      padding: 20px 14px 36px;
+    }
+
+    .wrap {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, var(--green) 0%, var(--green-dark) 100%);
+      color: #fff;
+      border-radius: 24px;
+      padding: 28px 22px 26px;
+      text-align: center;
+      border-bottom: 5px solid var(--gold);
+      box-shadow: 0 18px 40px rgba(0, 70, 34, 0.22);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at top left, rgba(255, 255, 255, 0.14), transparent 55%);
+      pointer-events: none;
+    }
+
+    .logo-badge {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #fff;
+      border-radius: 18px;
+      padding: 14px 26px;
+      border-top: 4px solid var(--gold);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.16);
+      margin-bottom: 16px;
+    }
+
+    .logo-badge img {
+      height: 58px;
+      width: auto;
+      display: block;
+    }
+
+    .org-pill {
+      display: inline-block;
+      background: rgba(197, 155, 39, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #fff7dc;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 14px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    .hero h1 {
+      margin: 0 0 6px;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .hero p {
+      margin: 0 auto 18px;
+      max-width: 520px;
+      font-size: 14.5px;
+      color: rgba(255, 255, 255, 0.92);
+      line-height: 1.7;
+    }
+
+    .meta-pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .meta-pill {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      position: relative;
+      z-index: 2;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 15px;
+      padding: 13px 24px;
+      border-radius: 14px;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      cursor: pointer;
+    }
+
+    .btn:active { transform: scale(0.97); }
+
+    .btn-gold {
+      background: linear-gradient(135deg, #D9AF37 0%, var(--gold) 100%);
+      color: #16241B;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+    }
+
+    .btn-glass {
+      background: rgba(255, 255, 255, 0.15);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 20px;
+      margin-top: 16px;
+      box-shadow: 0 8px 22px rgba(0, 56, 28, 0.06);
+    }
+
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--green-dark);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .features {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+    }
+
+    .feat {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-right: 4px solid var(--green);
+      border-radius: 12px;
+      padding: 11px 12px;
+    }
+
+    .feat b {
+      display: block;
+      font-size: 14px;
+      color: var(--text);
+      margin-bottom: 3px;
+    }
+
+    .feat span {
+      display: block;
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .steps {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 10px;
+    }
+
+    .steps li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: var(--green-soft);
+      border: 1px solid rgba(0, 127, 62, 0.16);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13.5px;
+      line-height: 1.6;
+    }
+
+    .step-num {
+      width: 26px;
+      height: 26px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      background: var(--green);
+      color: #fff;
+      font-weight: 800;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 2px;
+    }
+
+    .note {
+      margin-top: 12px;
+      background: var(--gold-soft);
+      border: 1px solid rgba(197, 155, 39, 0.35);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 12.5px;
+      color: #5C470A;
+      line-height: 1.6;
+    }
+
+    .dev-footer {
+      margin-top: 18px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-top: 4px solid var(--gold);
+      border-radius: 18px;
+      padding: 18px 20px;
+      text-align: center;
+      box-shadow: 0 6px 18px rgba(0, 56, 28, 0.05);
+    }
+
+    .dev-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--gold);
+      letter-spacing: 0.02em;
+      margin-bottom: 4px;
+    }
+
+    .dev-name {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--green-dark);
+      margin-bottom: 2px;
+    }
+
+    .dev-title {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .copy-bar {
+      margin-top: 12px;
+      font-size: 11.5px;
+      color: #788A81;
+      border-top: 1px solid var(--line);
+      padding-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div class="logo-badge">
+        <img src="egypt-post-logo.svg" alt="شعار الهيئة القومية للبريد – البريد المصري" />
+      </div>
+      <div>
+        <span class="org-pill">الهيئة القومية للبريد • البريد المصري</span>
+      </div>
+      <h1>بوابة البريد المصري</h1>
+      <p>التطبيق الرسمي الموحّد لدليل السيسكو لجميع فروع البريد المصري وخدمات متابعة الدعم الفني والتقارير اليومية والشهرية.</p>
+
+      <div class="meta-pills">
+        <span class="meta-pill">الإصدار v22</span>
+        <span class="meta-pill">Android APK</span>
+        <span class="meta-pill">تحديث تلقائي</span>
+        <span class="meta-pill">دليل +3,100 فرع</span>
+      </div>
+
+      <div class="cta-row">
+        <a class="btn btn-gold" href="https://github.com/jihadmohmed/beheira-tech-app/releases/download/latest/beheira-support.apk">
+          ⬇️ تحميل التطبيق للأندرويد (APK)
+        </a>
+        <a class="btn btn-glass" href="./index.html">
+          🌐 فتح نسخة الويب المباشرة
+        </a>
+      </div>
+    </header>
+
+    <section class="card">
+      <h2>✨ مميزات التطبيق</h2>
+      <div class="features">
+        <div class="feat">
+          <b>☎️ دليل السيسكو لجميع الفروع</b>
+          <span>أكثر من 3,100 جهة ومكتب وقسم وخزينة وحركة وتوزيع — بحث فوري وبدون تسجيل دخول.</span>
+        </div>
+        <div class="feat">
+          <b>🗺️ خرائط جوجل وإيميل مباشر</b>
+          <span>نسخ الرقم، إرسال بريد إلكتروني، نسخ الإيميل، وفتح موقع الفرع على خرائط جوجل بضغطة واحدة.</span>
+        </div>
+        <div class="feat">
+          <b>📡 يعمل بدون إنترنت</b>
+          <span>يتم حفظ دليل السيسكو تلقائياً على الهاتف للرجوع إليه في أي وقت بدون إنترنت.</span>
+        </div>
+        <div class="feat">
+          <b>📋 متابعة الدعم الفني</b>
+          <span>تسجيل التحركات اليومية والإجازات وخطة الزيارات وتقارير الإدارة (مخصص لفريق الدعم الفني).</span>
+        </div>
+        <div class="feat">
+          <b>🔔 إشعارات فورية</b>
+          <span>تنبيهات التسجيل وتحديثات الدليل تصل مباشرة للهاتف حتى بدون تسجيل دخول.</span>
+        </div>
+        <div class="feat">
+          <b>🔄 تحديثات تلقائية</b>
+          <span>أي تطوير أو ميزة جديدة تصل تلقائياً عند فتح التطبيق بدون الحاجة لإعادة تحميل ملف APK.</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>📲 خطوات التثبيت على أندرويد</h2>
+      <ol class="steps">
+        <li>
+          <span class="step-num">1</span>
+          <div>إذا كانت لديك النسخة القديمة (<strong>دعم البحيرة</strong>)، يُرجى <strong>حذفها أولاً</strong> ليظهر الاسم والأيقونة الرسمية الجديدة (<strong>بوابة البريد</strong>).</div>
+        </li>
+        <li>
+          <span class="step-num">2</span>
+          <div>اضغط على زر <strong>«تحميل التطبيق للأندرويد (APK)»</strong> بالأعلى وانتظر انتهاء التحميل (حجم الملف حوالي 4.2 ميجابايت).</div>
+        </li>
+        <li>
+          <span class="step-num">3</span>
+          <div>افتح الملف واضغط <strong>تثبيت</strong> (وإذا طلب منك الهاتف السماح بالتثبيت من المتصفح، اضغط موافق).</div>
+        </li>
+      </ol>
+      <div class="note">
+        <strong>ملاحظة لمستخدمي آيفون (iPhone):</strong> افتح <strong>نسخة الويب المباشرة</strong> من متصفح Safari، ثم اضغط زر المشاركة ← <strong>إضافة إلى الشاشة الرئيسية</strong> ليعمل كتطبيق كامل.
+      </div>
+    </section>
+
+    <footer class="dev-footer">
+      <div class="dev-label">تصميم وتطوير</div>
+      <div class="dev-name">م / جهاد عبد الكريم</div>
+      <div class="dev-title">
+        رئيس قسم الدعم الفني — الإدارة العامة لمنطقة بريد البحيرة<br />
+        الهيئة القومية للبريد • البريد المصري
+      </div>
+      <div class="copy-bar">
+        جميع الحقوق محفوظة © 2026 — بوابة البريد المصري • <a href="https://github.com/jihadmohmed/beheira-tech-app/releases/tag/latest" style="color:#007F3E;text-decoration:none;font-weight:700;">صفحة الإصدار على GitHub</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

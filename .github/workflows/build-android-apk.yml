@@ -197,6 +197,6 @@ jobs:
         with:
           tag_name: latest
           name: "بوابة البريد المصري – الدليل والدعم الفني (Android APK)"
-          body: "رابط التحميل المباشر لتطبيق بوابة البريد المصري (دليل السيسكو لجميع الفروع + خدمات الدعم الفني). التحديثات المستقبلية تصل تلقائياً عند فتح التطبيق. يرجى حذف النسخة القديمة (دعم البحيرة) أولاً قبل تثبيت هذه النسخة ليظهر الاسم والأيقونة الرسمية الجديدة."
+          body_path: .github/RELEASE_NOTES.md
           files: android/app/build/outputs/apk/debug/beheira-support.apk
           make_latest: "true"
