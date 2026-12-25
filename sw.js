@@ -1,12 +1,12 @@
-const CACHE_NAME = "beheira-it-v13";
+const CACHE_NAME = "beheira-it-v14";
 const ASSETS = [
   "./",
   "./index.html",
   "./styles.css?v=10",
   "./app.js?v=13",
-  "./manifest.json",
-  "./icon-192.png",
-  "./icon-512.png",
+  "./manifest.json?v=14",
+  "./icon-192.png?v=14",
+  "./icon-512.png?v=14",
   "./egypt-post-logo.svg",
   "./egypt-post-logo-white.svg"
 ];
