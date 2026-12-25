@@ -1230,59 +1230,55 @@
       const isFav = favSet.has(key);
       const phone = r[3] || "";
       const email = r[4] || "";
-      const safePhone = phone.replace(/[^\d+]/g, "");
-      const colCount = (phone ? 2 : 0) + (email ? 1 : 0);
-      const gridStyle = colCount > 0 ? ' style="grid-template-columns:repeat(' + colCount + ',minmax(0,1fr));"' : '';
+      const mapsQuery = "مكتب بريد " + (r[2] || "") + (r[1] ? " " + r[1] : "") + " مصر";
+      const mapsUrl = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(mapsQuery);
+      const colCount = (phone ? 1 : 0) + (email ? 2 : 0) + 1;
+      const gridStyle = ' style="grid-template-columns:repeat(' + colCount + ',minmax(0,1fr));"';
       return '<div class="card cisco-card">'
         + '<div class="cisco-top">'
         + '<div class="cisco-title-wrap"><div class="cisco-title">' + escapeHtml(r[2] || "-") + '</div>'
         + '<div class="cisco-meta">' + escapeHtml(r[0] || "-") + (r[1] ? " • " + escapeHtml(r[1]) : "") + '</div></div>'
+        + '<div class="cisco-top-left">'
+        + (phone ? '<span class="cisco-phone-chip">☎️ ' + escapeHtml(phone) + '</span>' : '')
         + '<button type="button" class="cisco-fav-btn ' + (isFav ? "active" : "") + '" data-cisco-fav="' + escapeHtml(key) + '" aria-label="مفضلة">' + (isFav ? "★" : "☆") + '</button>'
-        + '</div>'
-        + ((phone || email)
-          ? '<div class="cisco-info-box">'
-            + (phone ? '<div class="cisco-phone-row"><span class="cisco-phone-lbl">رقم السيسكو</span><span class="cisco-phone-chip">☎️ ' + escapeHtml(phone) + '</span></div>' : '')
-            + (email ? '<div class="cisco-email">✉️ ' + escapeHtml(email) + '</div>' : '')
-            + '</div>'
-          : '')
-        + (colCount > 0
-          ? '<div class="cisco-actions"' + gridStyle + '>'
-            + (phone ? '<button type="button" class="btn btn-soft btn-sm cisco-copy-btn" data-copy="' + escapeHtml(phone) + '" data-label="الرقم">نسخ الرقم</button>' : '')
-            + (safePhone ? '<a class="btn btn-primary btn-sm" style="text-decoration:none;" href="tel:' + escapeHtml(safePhone) + '">📞 اتصال</a>' : '')
-            + (email ? '<button type="button" class="btn btn-outline btn-sm cisco-copy-btn" data-copy="' + escapeHtml(email) + '" data-label="البريد">نسخ الإيميل</button>' : '')
-            + '</div>'
-          : '')
-        + '</div>';
+        + '</div></div>'
+        + (email ? '<div class="cisco-email" title="' + escapeHtml(email) + '">✉️ ' + escapeHtml(email) + '</div>' : '')
+        + '<div class="cisco-actions"' + gridStyle + '>'
+        + (phone ? '<button type="button" class="btn btn-soft btn-sm cisco-copy-btn" data-copy="' + escapeHtml(phone) + '" data-label="الرقم">نسخ الرقم</button>' : '')
+        + (email ? '<a class="btn btn-primary btn-sm" href="mailto:' + escapeHtml(email.trim()) + '">✉️ إيميل</a>' : '')
+        + (email ? '<button type="button" class="btn btn-outline btn-sm cisco-copy-btn" data-copy="' + escapeHtml(email) + '" data-label="البريد">نسخ إيميل</button>' : '')
+        + '<a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="' + escapeHtml(mapsUrl) + '">📍 خريطة</a>'
+        + '</div></div>';
     }).join("");
 
     const moreBtn = filtered.length > visible.length
-      ? '<button type="button" id="ciscoMoreBtn" class="btn btn-soft" style="margin-top:4px;font-size:14px;">عرض المزيد (' + (filtered.length - visible.length) + ' متبقي)</button>'
+      ? '<button type="button" id="ciscoMoreBtn" class="btn btn-soft" style="margin-top:4px;font-size:13.5px;">عرض المزيد (' + (filtered.length - visible.length) + ' متبقي)</button>'
       : '';
 
-    return '<div class="card">'
-      + '<h2 class="card-title"><span>بحث وتصفية الدليل <span class="badge badge-ok" style="margin-right:4px;font-size:12px;">' + rows.length + ' جهة</span></span>'
+    return '<div class="card cisco-filter-card">'
+      + '<h2 class="card-title" style="margin-bottom:8px;"><span>بحث وتصفية <span class="badge badge-ok" style="margin-right:4px;font-size:11.5px;">' + rows.length + ' جهة</span></span>'
       + '<button type="button" id="ciscoRefreshBtn" class="btn btn-outline btn-sm">↻ تحديث</button></h2>'
-      + '<div class="date-grid" style="margin-bottom:10px;">'
-      + '<div class="field" style="margin:0;"><label for="ciscoSectorSel" style="font-size:13px;">القطاع</label><select id="ciscoSectorSel" class="select" style="font-size:14.5px;">'
+      + '<div class="date-grid" style="margin-bottom:7px;">'
+      + '<div class="field" style="margin:0;"><label for="ciscoSectorSel" style="font-size:12px;">القطاع</label><select id="ciscoSectorSel" class="select" style="font-size:13.5px;padding:8px 10px;">'
       + '<option value="all" ' + (state.ciscoSector === "all" ? "selected" : "") + '>كل القطاعات</option>'
       + sectors.map(function (s) { return '<option value="' + escapeHtml(s) + '" ' + (normAr(state.ciscoSector) === normAr(s) ? "selected" : "") + '>' + escapeHtml(s) + '</option>'; }).join("")
       + '</select></div>'
-      + '<div class="field" style="margin:0;"><label for="ciscoRegionSel" style="font-size:13px;">المنطقة</label><select id="ciscoRegionSel" class="select" style="font-size:14.5px;">'
+      + '<div class="field" style="margin:0;"><label for="ciscoRegionSel" style="font-size:12px;">المنطقة</label><select id="ciscoRegionSel" class="select" style="font-size:13.5px;padding:8px 10px;">'
       + '<option value="all" ' + (state.ciscoRegion === "all" ? "selected" : "") + '>كل المناطق</option>'
       + regions.map(function (rg) { return '<option value="' + escapeHtml(rg) + '" ' + (normAr(state.ciscoRegion) === normAr(rg) ? "selected" : "") + '>' + escapeHtml(rg) + '</option>'; }).join("")
       + '</select></div>'
       + '</div>'
-      + '<div class="field" style="margin-bottom:8px;"><input id="ciscoSearchInput" class="input" type="search" style="font-size:15px;" placeholder="ابحث باسم المكتب أو الرقم أو الإيميل..." value="' + escapeHtml(state.ciscoQuery) + '" /></div>'
-      + '<div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:var(--text-muted);margin-bottom:9px;">'
+      + '<div class="field" style="margin-bottom:6px;"><input id="ciscoSearchInput" class="input" type="search" style="font-size:14px;padding:9px 11px;" placeholder="ابحث باسم المكتب أو الرقم أو الإيميل..." value="' + escapeHtml(state.ciscoQuery) + '" /></div>'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--text-muted);margin-bottom:6px;">'
       + '<span>النتائج: <strong>' + filtered.length + '</strong></span>'
       + (state.ciscoUpdatedAt ? '<span dir="ltr">' + escapeHtml(state.ciscoUpdatedAt) + '</span>' : '')
       + '</div>'
       + (function () {
           const perm = getNotificationPermissionState();
           if (perm === "granted") {
-            return '<div style="font-size:12.5px;font-weight:700;color:var(--brand-dark);background:var(--brand-soft);border-radius:10px;padding:8px 10px;text-align:center;">🔔 إشعارات التحديثات والأخبار مفعّلة على هذا الجهاز ✅</div>';
+            return '<div style="font-size:11.5px;font-weight:700;color:var(--brand-dark);background:var(--brand-soft);border-radius:9px;padding:6px 10px;text-align:center;">🔔 إشعارات التحديثات والأخبار مفعّلة على هذا الجهاز ✅</div>';
           }
-          return '<button type="button" id="ciscoEnablePushBtn" class="btn btn-soft btn-sm" style="width:100%;font-size:13px;border:1px solid rgba(0,127,62,0.25);">🔔 تفعيل إشعارات الأخبار وتحديثات الدليل</button>';
+          return '<button type="button" id="ciscoEnablePushBtn" class="btn btn-soft btn-sm" style="width:100%;font-size:12px;padding:7px 10px;border:1px solid rgba(0,127,62,0.25);">🔔 تفعيل إشعارات الأخبار وتحديثات الدليل</button>';
         })()
       + '</div>'
       + '<div class="filter-row">'
