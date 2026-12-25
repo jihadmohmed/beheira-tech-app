@@ -37,6 +37,74 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Generate official Egypt Post Android launcher icons
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 - <<'EOF'
+          import os
+          from PIL import Image, ImageDraw
+
+          src = Image.open("icon-512.png").convert("RGBA")
+          res_dir = "android/app/src/main/res"
+
+          legacy_sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          fg_sizes = {
+              "mipmap-mdpi": 108,
+              "mipmap-hdpi": 162,
+              "mipmap-xhdpi": 216,
+              "mipmap-xxhdpi": 324,
+              "mipmap-xxxhdpi": 432,
+          }
+
+          # Legacy square and round icons
+          for folder, size in legacy_sizes.items():
+              out_dir = os.path.join(res_dir, folder)
+              os.makedirs(out_dir, exist_ok=True)
+              sq = src.resize((size, size), Image.Resampling.LANCZOS)
+              sq.save(os.path.join(out_dir, "ic_launcher.png"), "PNG")
+
+              mask = Image.new("L", (size, size), 0)
+              draw = ImageDraw.Draw(mask)
+              draw.ellipse((0, 0, size - 1, size - 1), fill=255)
+              rnd = Image.new("RGBA", (size, size), (255, 255, 255, 0))
+              rnd.paste(sq, (0, 0), mask)
+              rnd.save(os.path.join(out_dir, "ic_launcher_round.png"), "PNG")
+
+          # Adaptive icon foreground (scaled inside Android 66% safe zone)
+          for folder, size in fg_sizes.items():
+              out_dir = os.path.join(res_dir, folder)
+              os.makedirs(out_dir, exist_ok=True)
+              canvas = Image.new("RGBA", (size, size), (255, 255, 255, 255))
+              inner = int(round(size * 0.86))
+              resized = src.resize((inner, inner), Image.Resampling.LANCZOS)
+              offset = (size - inner) // 2
+              canvas.paste(resized, (offset, offset), resized)
+              canvas.save(os.path.join(out_dir, "ic_launcher_foreground.png"), "PNG")
+
+          # White adaptive icon background
+          values_dir = os.path.join(res_dir, "values")
+          os.makedirs(values_dir, exist_ok=True)
+          bg_xml = os.path.join(values_dir, "ic_launcher_background.xml")
+          with open(bg_xml, "w", encoding="utf-8") as f:
+              f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#FFFFFF</color>\n</resources>\n')
+
+          # Remove any default webp launcher icons if Capacitor generated them
+          for folder in legacy_sizes:
+              out_dir = os.path.join(res_dir, folder)
+              for fname in ("ic_launcher.webp", "ic_launcher_round.webp", "ic_launcher_foreground.webp"):
+                  p = os.path.join(out_dir, fname)
+                  if os.path.exists(p):
+                      os.remove(p)
+
+          print("Generated all official Egypt Post Android launcher icons successfully.")
+          EOF
+
       - name: Build Debug APK (installable directly)
         working-directory: android
         run: |
@@ -55,7 +123,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: "تطبيق الدعم الفني – بريد البحيرة (Android APK)"
-          body: "رابط التحميل المباشر لملف APK (دعم فني بريد البحيرة + دليل السيسكو لجميع الفروع). التحديثات تصل تلقائياً بمجرد فتح التطبيق."
+          name: "بوابة البريد المصري – الدليل والدعم الفني (Android APK)"
+          body: "رابط التحميل المباشر لتطبيق بوابة البريد المصري (دليل السيسكو لجميع الفروع + خدمات الدعم الفني). التحديثات المستقبلية تصل تلقائياً عند فتح التطبيق. يرجى حذف النسخة القديمة (دعم البحيرة) أولاً قبل تثبيت هذه النسخة ليظهر الاسم والأيقونة الرسمية الجديدة."
           files: android/app/build/outputs/apk/debug/beheira-support.apk
           make_latest: "true"
