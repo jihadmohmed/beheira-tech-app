@@ -1183,6 +1183,58 @@
     return (r[0] || "") + "|" + (r[1] || "") + "|" + (r[2] || "") + "|" + (r[3] || "");
   }
 
+  function openCiscoCorrectionModal(entry) {
+    const backdrop = $("adminActionModal");
+    const body = $("adminActionModalBody");
+    if (!backdrop || !body) return;
+    body.innerHTML = '<h2 class="card-title" style="margin-bottom:10px;"><span>✏️ بلاغ تصحيح بيانات فرع</span>'
+      + '<button type="button" id="closeCiscoFixModal" class="btn btn-outline btn-sm">إغلاق</button></h2>'
+      + '<div style="font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;line-height:1.6;">'
+      + '<strong>' + escapeHtml(entry.name || "-") + '</strong><br>'
+      + '<span style="color:var(--text-muted);font-size:12px;">' + escapeHtml([entry.sector, entry.region].filter(Boolean).join(" • ") || "-") + '</span>'
+      + (entry.phone ? '<div style="font-size:12px;">☎️ الحالي: ' + escapeHtml(entry.phone) + '</div>' : '')
+      + (entry.email ? '<div style="font-size:12px;word-break:break-all;">✉️ الحالي: ' + escapeHtml(entry.email) + '</div>' : '')
+      + '</div>'
+      + '<div class="field"><label for="ciscoFixNote">ما هي البيانات الصحيحة؟</label>'
+      + '<textarea id="ciscoFixNote" class="textarea" rows="3" placeholder="مثال: رقم السيسكو الجديد هو ... أو الإيميل الصحيح هو ..."></textarea></div>'
+      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">'
+      + '<button type="button" id="ciscoFixWaBtn" class="btn btn-primary btn-sm" style="width:100%;">📤 إرسال واتساب</button>'
+      + '<button type="button" id="ciscoFixCopyBtn" class="btn btn-soft btn-sm" style="width:100%;">📋 نسخ البلاغ</button>'
+      + '</div>';
+    backdrop.classList.remove("hidden");
+    const closeFn = function () { backdrop.classList.add("hidden"); };
+    const closeBtn = $("closeCiscoFixModal");
+    if (closeBtn) closeBtn.addEventListener("click", closeFn);
+    const buildMsg = function () {
+      const note = ($("ciscoFixNote") ? $("ciscoFixNote").value : "").trim();
+      return [
+        "✏️ طلب تصحيح بيانات فرع – بوابة البريد المصري",
+        "📮 الفرع: " + (entry.name || "-"),
+        (entry.sector || entry.region) ? ("🏢 القطاع/المنطقة: " + [entry.sector, entry.region].filter(Boolean).join(" • ")) : "",
+        entry.phone ? ("☎️ الرقم الحالي: " + entry.phone) : "",
+        entry.email ? ("✉️ البريد الحالي: " + entry.email) : "",
+        "📝 التصحيح المطلوب: " + (note || "(يرجى كتابة التعديل)")
+      ].filter(Boolean).join("\n");
+    };
+    const waBtn = $("ciscoFixWaBtn");
+    if (waBtn) {
+      waBtn.addEventListener("click", function () {
+        const msg = buildMsg();
+        window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank", "noopener");
+        closeFn();
+      });
+    }
+    const copyBtn = $("ciscoFixCopyBtn");
+    if (copyBtn) {
+      copyBtn.addEventListener("click", function () {
+        const msg = buildMsg();
+        if (navigator.clipboard) navigator.clipboard.writeText(msg).catch(function () {});
+        showToast("تم نسخ بلاغ التصحيح ✅", "ok");
+        closeFn();
+      });
+    }
+  }
+
   function viewCiscoDirectory() {
     if (state.ciscoLoading) {
       return '<div class="card empty-state">جاري تحميل دليل السيسكو لجميع قطاعات البريد المصري... ⏳<br><span style="font-size:11.5px;color:var(--text-faint);">(سيُحفظ على جهازك للعمل أوفلاين بسرعة فائقة بعد التحميل الأول)</span></div>';
@@ -1225,7 +1277,7 @@
     });
 
     const visible = filtered.slice(0, state.ciscoLimit || 40);
-    const cardsHtml = visible.map(function (r) {
+    const cardsHtml = visible.map(function (r, idx) {
       const key = ciscoEntryKey(r);
       const isFav = favSet.has(key);
       const phone = r[3] || "";
@@ -1234,6 +1286,15 @@
       const mapsUrl = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(mapsQuery);
       const colCount = (phone ? 1 : 0) + (email ? 2 : 0) + 1;
       const gridStyle = ' style="grid-template-columns:repeat(' + colCount + ',minmax(0,1fr));"';
+      const shareLines = [
+        "📮 " + (r[2] || "مكتب بريد"),
+        (r[0] || r[1]) ? ("🏢 " + [r[0], r[1]].filter(Boolean).join(" • ")) : "",
+        phone ? ("☎️ سيسكو: " + phone) : "",
+        email ? ("✉️ بريد: " + email) : "",
+        "📍 الخريطة: " + mapsUrl,
+        "📲 عبر بوابة البريد المصري: https://jihadmohmed.github.io/beheira-tech-app/download.html"
+      ].filter(Boolean).join("\n");
+      const waShareUrl = "https://wa.me/?text=" + encodeURIComponent(shareLines);
       return '<div class="card cisco-card">'
         + '<div class="cisco-top">'
         + '<div class="cisco-title-wrap"><div class="cisco-title">' + escapeHtml(r[2] || "-") + '</div>'
@@ -1248,6 +1309,10 @@
         + (email ? '<a class="btn btn-primary btn-sm" href="mailto:' + escapeHtml(email.trim()) + '">✉️ إيميل</a>' : '')
         + (email ? '<button type="button" class="btn btn-outline btn-sm cisco-copy-btn" data-copy="' + escapeHtml(email) + '" data-label="البريد">نسخ إيميل</button>' : '')
         + '<a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="' + escapeHtml(mapsUrl) + '">📍 خريطة</a>'
+        + '</div>'
+        + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);">'
+        + '<a href="' + escapeHtml(waShareUrl) + '" target="_blank" rel="noopener" style="font-size:11.5px;font-weight:700;color:#007F3E;text-decoration:none;">📤 مشاركة واتساب</a>'
+        + '<button type="button" class="cisco-fix-btn" data-cisco-idx="' + idx + '" data-cisco-sector="' + escapeHtml(r[0] || "") + '" data-cisco-region="' + escapeHtml(r[1] || "") + '" data-cisco-name="' + escapeHtml(r[2] || "") + '" data-cisco-phone="' + escapeHtml(phone) + '" data-cisco-email="' + escapeHtml(email) + '" style="background:none;border:none;padding:0;font-size:11.5px;font-weight:700;color:var(--text-muted);cursor:pointer;">✏️ تصحيح بيانات</button>'
         + '</div></div>';
     }).join("");
 
@@ -1258,6 +1323,9 @@
     return '<div class="card cisco-filter-card">'
       + '<h2 class="card-title" style="margin-bottom:8px;"><span>بحث وتصفية <span class="badge badge-ok" style="margin-right:4px;font-size:11.5px;">' + rows.length + ' جهة</span></span>'
       + '<button type="button" id="ciscoRefreshBtn" class="btn btn-outline btn-sm">↻ تحديث</button></h2>'
+      + (state.ciscoUpdatedAt
+        ? '<div style="font-size:11.5px;font-weight:700;color:var(--brand-dark);background:var(--gold-soft);border:1px solid rgba(197,155,39,0.35);border-radius:9px;padding:5px 10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;"><span>🔄 آخر تحديث للدليل</span><span dir="ltr">' + escapeHtml(state.ciscoUpdatedAt) + '</span></div>'
+        : '')
       + '<div class="date-grid" style="margin-bottom:7px;">'
       + '<div class="field" style="margin:0;"><label for="ciscoSectorSel" style="font-size:12px;">القطاع</label><select id="ciscoSectorSel" class="select" style="font-size:13.5px;padding:8px 10px;">'
       + '<option value="all" ' + (state.ciscoSector === "all" ? "selected" : "") + '>كل القطاعات</option>'
@@ -1271,7 +1339,7 @@
       + '<div class="field" style="margin-bottom:6px;"><input id="ciscoSearchInput" class="input" type="search" style="font-size:14px;padding:9px 11px;" placeholder="ابحث باسم المكتب أو الرقم أو الإيميل..." value="' + escapeHtml(state.ciscoQuery) + '" /></div>'
       + '<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--text-muted);margin-bottom:6px;">'
       + '<span>النتائج: <strong>' + filtered.length + '</strong></span>'
-      + (state.ciscoUpdatedAt ? '<span dir="ltr">' + escapeHtml(state.ciscoUpdatedAt) + '</span>' : '')
+      + '<a href="download.html" style="color:var(--brand);text-decoration:none;font-weight:700;">📲 رابط وباركود التطبيق</a>'
       + '</div>'
       + (function () {
           const perm = getNotificationPermissionState();
@@ -1605,6 +1673,17 @@
         const lbl = btn.getAttribute("data-label") || "";
         if (navigator.clipboard) navigator.clipboard.writeText(val).catch(function () {});
         showToast("تم نسخ " + lbl + ": " + val, "ok");
+      });
+    });
+    document.querySelectorAll(".cisco-fix-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        openCiscoCorrectionModal({
+          sector: btn.getAttribute("data-cisco-sector") || "",
+          region: btn.getAttribute("data-cisco-region") || "",
+          name: btn.getAttribute("data-cisco-name") || "",
+          phone: btn.getAttribute("data-cisco-phone") || "",
+          email: btn.getAttribute("data-cisco-email") || ""
+        });
       });
     });
     const cMore = $("ciscoMoreBtn");
