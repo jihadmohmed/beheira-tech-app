@@ -3,6 +3,9 @@ name: Build Android APK (Free)
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -39,10 +42,20 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/beheira-support.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: beheira-support-app-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/debug/beheira-support.apk
           retention-days: 30
+
+      - name: Publish direct public download link (GitHub Release)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: "تطبيق الدعم الفني – بريد البحيرة (Android APK)"
+          body: "رابط التحميل المباشر لملف APK (دعم فني بريد البحيرة + دليل السيسكو لجميع الفروع). التحديثات تصل تلقائياً بمجرد فتح التطبيق."
+          files: android/app/build/outputs/apk/debug/beheira-support.apk
+          make_latest: "true"
