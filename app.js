@@ -73,7 +73,8 @@
     ciscoQuery: "",
     ciscoFavOnly: false,
     ciscoLimit: 40,
-    ciscoFavs: loadCiscoFavs()
+    ciscoFavs: loadCiscoFavs(),
+    ciscoGuestMode: false
   };
 
   // ---------- Helpers ----------
@@ -162,18 +163,17 @@
       render();
       return;
     }
-    if (state.demoMode) {
-      showToast("دليل السيسكو متاح بعد تسجيل الدخول الحقيقي.", "error");
-      return;
-    }
     state.ciscoLoading = true;
     render();
     try {
-      const res = await apiGet({
+      const reqParams = {
         action: "ciscoDirectory",
-        token: state.session.token,
         refresh: forceRefresh ? "1" : "0"
-      });
+      };
+      if (state.session && state.session.token && !state.demoMode) {
+        reqParams.token = state.session.token;
+      }
+      const res = await apiGet(reqParams);
       if (!res.ok) throw new Error(res.error || "تعذر تحميل دليل السيسكو.");
       state.ciscoRows = res.rows || [];
       state.ciscoUpdatedAt = res.updatedAt || "";
@@ -550,6 +550,7 @@
   function logout() {
     saveSession(null);
     state.demoMode = false;
+    state.ciscoGuestMode = false;
     state.mySummary = null;
     state.adminDash = null;
     state.selectedOffices.clear();
@@ -614,6 +615,21 @@
 
   function render() {
     renderLoginModeHint();
+
+    if (!state.session && state.ciscoGuestMode) {
+      $("loginView").classList.add("hidden");
+      $("mainApp").classList.remove("hidden");
+      $("topbarUserName").textContent = "دليل السيسكو";
+      $("topbarSubtitle").textContent = "البريد المصري — جميع الفروع";
+      $("demoBar").classList.add("hidden");
+      $("bottomNav").style.display = "none";
+      $("mainContent").innerHTML = viewCiscoDirectory();
+      if (!state.ciscoRows && !state.ciscoLoading) loadCiscoDirectory(false);
+      bindViewEvents();
+      return;
+    }
+
+    $("bottomNav").style.display = "";
 
     if (!state.session) {
       $("loginView").classList.remove("hidden");
@@ -1941,6 +1957,12 @@
   // ---------- Global Wiring ----------
   function init() {
     $("loginForm").addEventListener("submit", handleLogin);
+    if ($("openGuestCiscoBtn")) {
+      $("openGuestCiscoBtn").addEventListener("click", function () {
+        state.ciscoGuestMode = true;
+        render();
+      });
+    }
     if ($("demoTechBtn")) $("demoTechBtn").addEventListener("click", function () { enterDemo("tech"); });
     if ($("demoManagerBtn")) $("demoManagerBtn").addEventListener("click", function () { enterDemo("manager"); });
     $("logoutBtn").addEventListener("click", logout);
@@ -1949,8 +1971,12 @@
       btn.disabled = true;
       btn.style.opacity = "0.55";
       try {
-        await loadCurrentData();
-        showToast("تم تحديث البيانات ✅", "ok");
+        if (!state.session && state.ciscoGuestMode) {
+          await loadCiscoDirectory(true);
+        } else {
+          await loadCurrentData();
+          showToast("تم تحديث البيانات ✅", "ok");
+        }
       } finally {
         btn.disabled = false;
         btn.style.opacity = "1";
