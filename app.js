@@ -383,7 +383,7 @@
     render();
   }
 
-  const DEFAULT_ONESIGNAL_APP_ID = "";
+  const DEFAULT_ONESIGNAL_APP_ID = "cb2947ae-bc69-4500-9288-1cf7b367d279";
 
   function loadOneSignalSdk() {
     const appId = state.oneSignalAppId || DEFAULT_ONESIGNAL_APP_ID;
