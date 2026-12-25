@@ -1264,10 +1264,17 @@
       + '</select></div>'
       + '</div>'
       + '<div class="field" style="margin-bottom:6px;"><input id="ciscoSearchInput" class="input" type="search" placeholder="ابحث باسم المكتب أو الرقم أو الإيميل..." value="' + escapeHtml(state.ciscoQuery) + '" /></div>'
-      + '<div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--text-muted);">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--text-muted);margin-bottom:8px;">'
       + '<span>النتائج: <strong>' + filtered.length + '</strong></span>'
       + (state.ciscoUpdatedAt ? '<span dir="ltr">' + escapeHtml(state.ciscoUpdatedAt) + '</span>' : '')
       + '</div>'
+      + (function () {
+          const perm = getNotificationPermissionState();
+          if (perm === "granted") {
+            return '<div style="font-size:11.5px;font-weight:700;color:var(--brand-dark);background:var(--brand-soft);border-radius:10px;padding:7px 10px;text-align:center;">🔔 إشعارات التحديثات والأخبار مفعّلة على هذا الجهاز ✅</div>';
+          }
+          return '<button type="button" id="ciscoEnablePushBtn" class="btn btn-soft btn-sm" style="width:100%;border:1px solid rgba(0,127,62,0.25);">🔔 تفعيل إشعارات الأخبار وتحديثات الدليل</button>';
+        })()
       + '</div>'
       + '<div class="filter-row">'
       + '<button type="button" class="pill ' + (!state.ciscoFavOnly ? "active" : "") + '" data-ciscofavmode="0">الكل</button>'
@@ -1526,6 +1533,18 @@
     if (addBtn) addBtn.addEventListener("click", openAddUserModal);
 
     // Cisco Directory bindings
+    const cPush = $("ciscoEnablePushBtn");
+    if (cPush) {
+      cPush.addEventListener("click", async function () {
+        cPush.disabled = true;
+        cPush.textContent = "جاري التفعيل...";
+        try {
+          await enablePushNotifications();
+        } finally {
+          render();
+        }
+      });
+    }
     const cRetry = $("ciscoRetryBtn");
     if (cRetry) cRetry.addEventListener("click", function () { loadCiscoDirectory(true); });
     const cRef = $("ciscoRefreshBtn");
