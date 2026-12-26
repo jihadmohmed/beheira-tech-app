@@ -1501,14 +1501,34 @@
         + '</div></div>'
       : '';
 
-    return '<div class="card">'
+    const broadcastCard = (isManager && !state.demoMode)
+      ? '<div class="card" style="border-top:3px solid var(--gold);">'
+        + '<h2 class="card-title">📣 إرسال إشعار فوري للجميع <span class="badge badge-ok">مدير فقط</span></h2>'
+        + '<div class="field"><label for="bcAudience">الفئة المستهدفة</label>'
+        + '<select id="bcAudience" class="select">'
+        + '<option value="all">الجميع (كل مستخدمي البوابة والدليل)</option>'
+        + '<option value="tech">فريق الدعم الفني فقط</option>'
+        + '<option value="absent">غير المسجلين اليوم فقط</option>'
+        + '</select></div>'
+        + '<div class="field"><label for="bcTitle">عنوان الإشعار</label>'
+        + '<input id="bcTitle" type="text" class="input" placeholder="مثال: تنبيه هام من بوابة البريد" /></div>'
+        + '<div class="field"><label for="bcBody">نص الرسالة</label>'
+        + '<textarea id="bcBody" class="textarea" rows="2" placeholder="اكتب رسالة الإشعار هنا..."></textarea></div>'
+        + '<div class="field"><label for="bcImage">رابط صورة كبيرة (اختياري)</label>'
+        + '<input id="bcImage" type="url" dir="ltr" class="input" placeholder="https://.../image.jpg" /></div>'
+        + '<button type="button" id="sendBroadcastBtn" class="btn btn-primary">📣 إرسال الإشعار الآن</button>'
+        + '</div>'
+      : '';
+
+    return broadcastCard
+      + '<div class="card">'
       + '<h2 class="card-title">اختبار إشعارات الموبايل ' + permBadge + '</h2>'
       + '<div class="setting-actions">'
       + installBtn
       + '<button type="button" id="enablePushBtn" class="btn btn-primary">🔔 تفعيل إشعارات Push لهذا الجهاز</button>'
       + '<button type="button" id="testLocalNotifBtn" class="btn btn-soft">⚡ إرسال إشعار تجريبي فوري الآن</button>'
       + '</div>'
-      + '<div class="hint-box">ملاحظة مهمة: عشان إشعارات Push توصل حتى والتطبيق مقفول على أندرويد، ثبّت التطبيق من Chrome ← «إضافة إلى الشاشة الرئيسية»، وبعدها اضغط زر التفعيل.</div>'
+      + '<div class="hint-box">ملاحظة مهمة: داخل تطبيق الأندرويد (APK) تصل الإشعارات تلقائياً بمجرد السماح بالإشعارات عند فتح التطبيق.</div>'
       + '</div>'
       + apiConfigCard
       + changePinCard;
@@ -1658,6 +1678,44 @@
     const testLocal = $("testLocalNotifBtn");
     if (testLocal) testLocal.addEventListener("click", function () { sendLocalTestNotification(); });
 
+    const bcBtn = $("sendBroadcastBtn");
+    if (bcBtn) {
+      bcBtn.addEventListener("click", async function () {
+        const audience = $("bcAudience") ? $("bcAudience").value : "all";
+        const title = ($("bcTitle") ? $("bcTitle").value : "").trim();
+        const body = ($("bcBody") ? $("bcBody").value : "").trim();
+        const imageUrl = ($("bcImage") ? $("bcImage").value : "").trim();
+        if (!title || !body) {
+          showToast("اكتب عنوان الإشعار ونص الرسالة أولاً.", "error");
+          return;
+        }
+        bcBtn.disabled = true;
+        bcBtn.textContent = "جاري الإرسال... ⏳";
+        try {
+          const r = await apiPost({
+            action: "adminBroadcastPush",
+            token: state.session.token,
+            audience: audience,
+            title: title,
+            body: body,
+            imageUrl: imageUrl
+          });
+          if (r.ok) {
+            showToast(r.message, "ok");
+            if ($("bcTitle")) $("bcTitle").value = "";
+            if ($("bcBody")) $("bcBody").value = "";
+            if ($("bcImage")) $("bcImage").value = "";
+          } else {
+            showToast(r.error || "تعذر إرسال الإشعار.", "error");
+          }
+        } catch (e) {
+          showToast(e.message, "error");
+        } finally {
+          bcBtn.disabled = false;
+          bcBtn.textContent = "📣 إرسال الإشعار الآن";
+        }
+      });
+    }
     const saveSet = $("saveSettingsBtn");
     if (saveSet) {
       saveSet.addEventListener("click", function () {
