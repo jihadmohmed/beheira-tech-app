@@ -1285,56 +1285,59 @@
     };
 
     const kpiStrip = totalScope > 0
-      ? '<div class="kpi-grid" style="margin-bottom:8px;">'
-        + '<div class="kpi" style="padding:8px 4px;"><div class="num" style="font-size:17px;">' + totalScope + '</div><div class="lbl" style="font-size:10.5px;">السجلات</div></div>'
-        + '<div class="kpi ' + rateCls + '" style="padding:8px 4px;"><div class="num" style="font-size:17px;">' + complianceRate + '%</div><div class="lbl" style="font-size:10.5px;">الالتزام</div></div>'
-        + '<div class="kpi green" style="padding:8px 4px;"><div class="num" style="font-size:15px;" dir="ltr">' + r.workCount + ' / ' + r.leaveCount + '</div><div class="lbl" style="font-size:10.5px;">عمل / إجازة</div></div>'
-        + '<div class="kpi red" style="padding:8px 4px;"><div class="num" style="font-size:17px;">' + r.absCount + '</div><div class="lbl" style="font-size:10.5px;">لم يسجل</div></div>'
+      ? '<div class="kpi-grid" style="margin-bottom:5px;gap:5px;">'
+        + '<div class="kpi" style="padding:4px 2px;"><div class="num" style="font-size:15px;line-height:1.15;">' + totalScope + '</div><div class="lbl" style="font-size:9.5px;">سجل</div></div>'
+        + '<div class="kpi ' + rateCls + '" style="padding:4px 2px;"><div class="num" style="font-size:15px;line-height:1.15;">' + complianceRate + '%</div><div class="lbl" style="font-size:9.5px;">الالتزام</div></div>'
+        + '<div class="kpi green" style="padding:4px 2px;"><div class="num" style="font-size:14px;line-height:1.15;" dir="ltr">' + r.workCount + '/' + r.leaveCount + '</div><div class="lbl" style="font-size:9.5px;">عمل/إجازة</div></div>'
+        + '<div class="kpi red" style="padding:4px 2px;"><div class="num" style="font-size:15px;line-height:1.15;">' + r.absCount + '</div><div class="lbl" style="font-size:9.5px;">غياب</div></div>'
         + '</div>'
       : '';
 
     const filterBars = r.allEntries.length > 0
-      ? '<div class="filter-row" style="margin-bottom:6px;gap:5px;flex-wrap:wrap;">'
-        + '<button type="button" class="pill ' + (state.reportScope === "all" ? "active" : "") + '" data-rscope="all" style="padding:3px 9px;font-size:11px;">الكل (' + r.empFiltered.length + ')</button>'
-        + '<button type="button" class="pill ' + (state.reportScope === "region" ? "active" : "") + '" data-rscope="region" style="padding:3px 9px;font-size:11px;">★ المنطقة (' + r.regionCount + ')</button>'
-        + '<button type="button" class="pill ' + (state.reportScope === "external" ? "active" : "") + '" data-rscope="external" style="padding:3px 9px;font-size:11px;">خارجية (' + r.extCount + ')</button>'
-        + '<button type="button" class="pill ' + (state.reportStatus === "work" ? "active" : "") + '" data-rfilter="work" style="padding:3px 9px;font-size:11px;">عمل (' + r.workCount + ')</button>'
-        + '<button type="button" class="pill ' + (state.reportStatus === "leave" ? "active" : "") + '" data-rfilter="leave" style="padding:3px 9px;font-size:11px;">إجازة (' + r.leaveCount + ')</button>'
-        + '<button type="button" class="pill ' + (state.reportStatus === "absent" ? "active" : "") + '" data-rfilter="absent" style="padding:3px 9px;font-size:11px;">لم يسجل (' + r.absCount + ')</button>'
+      ? '<div class="filter-row" style="margin-bottom:5px;gap:3px;flex-wrap:nowrap;overflow-x:auto;">'
+        + '<button type="button" class="pill ' + (state.reportScope === "all" ? "active" : "") + '" data-rscope="all" style="padding:2px 7px;font-size:10px;white-space:nowrap;">الكل (' + r.empFiltered.length + ')</button>'
+        + '<button type="button" class="pill ' + (state.reportScope === "region" ? "active" : "") + '" data-rscope="region" style="padding:2px 7px;font-size:10px;white-space:nowrap;">★ منطقة (' + r.regionCount + ')</button>'
+        + '<button type="button" class="pill ' + (state.reportScope === "external" ? "active" : "") + '" data-rscope="external" style="padding:2px 7px;font-size:10px;white-space:nowrap;">خارجية (' + r.extCount + ')</button>'
+        + '<button type="button" class="pill ' + (state.reportStatus === "work" ? "active" : "") + '" data-rfilter="work" style="padding:2px 7px;font-size:10px;white-space:nowrap;">عمل (' + r.workCount + ')</button>'
+        + '<button type="button" class="pill ' + (state.reportStatus === "leave" ? "active" : "") + '" data-rfilter="leave" style="padding:2px 7px;font-size:10px;white-space:nowrap;">إجازة (' + r.leaveCount + ')</button>'
+        + '<button type="button" class="pill ' + (state.reportStatus === "absent" ? "active" : "") + '" data-rfilter="absent" style="padding:2px 7px;font-size:10px;white-space:nowrap;">غياب (' + r.absCount + ')</button>'
         + '</div>'
       : '';
 
     const viewSwitcher = totalScope > 0
-      ? '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin-bottom:8px;">'
-        + '<button type="button" class="btn btn-sm ' + (viewMode === "summary" ? "btn-primary" : "btn-outline") + '" data-rview="summary" style="width:100%;min-height:32px;font-size:11.5px;padding:0 6px;">👤 بالموظف</button>'
-        + '<button type="button" class="btn btn-sm ' + (viewMode === "days" ? "btn-primary" : "btn-outline") + '" data-rview="days" style="width:100%;min-height:32px;font-size:11.5px;padding:0 6px;">📅 بالأيام</button>'
-        + '<button type="button" class="btn btn-sm ' + (viewMode === "list" ? "btn-primary" : "btn-outline") + '" data-rview="list" style="width:100%;min-height:32px;font-size:11.5px;padding:0 6px;">📋 التفاصيل</button>'
+      ? '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-bottom:5px;">'
+        + '<button type="button" class="btn btn-sm ' + (viewMode === "summary" ? "btn-primary" : "btn-outline") + '" data-rview="summary" style="width:100%;min-height:28px;font-size:11px;padding:0 4px;">👤 بالموظف</button>'
+        + '<button type="button" class="btn btn-sm ' + (viewMode === "days" ? "btn-primary" : "btn-outline") + '" data-rview="days" style="width:100%;min-height:28px;font-size:11px;padding:0 4px;">📅 بالأيام</button>'
+        + '<button type="button" class="btn btn-sm ' + (viewMode === "list" ? "btn-primary" : "btn-outline") + '" data-rview="list" style="width:100%;min-height:28px;font-size:11px;padding:0 4px;">📋 التفاصيل</button>'
         + '</div>'
       : '';
 
     let bodyHtml = '';
     if (r.filtered.length === 0) {
-      bodyHtml = '<div class="card empty-state" style="padding:18px 8px;">لا توجد نتائج في الفترة المحددة</div>';
+      bodyHtml = '<div class="card empty-state" style="padding:14px 8px;">لا توجد نتائج في الفترة المحددة</div>';
     } else if (viewMode === "summary") {
       const empSum = computeReportEmpSummary(r.scopeFiltered);
       const cards = empSum.map(function (es) {
         const tag = formatSignTag({ signOffice: es.signOffice, isRegion: es.isRegion });
         const bcls = es.rate < 60 ? "badge-absent" : (es.rate < 85 ? "badge-warn" : "badge-ok");
         const barCls = es.rate < 60 ? "low" : (es.rate < 85 ? "mid" : "");
-        return '<div class="list-item report-emp-row ' + (es.isRegion ? "region-row" : "") + '" data-remp="' + escapeHtml(es.name) + '" style="cursor:pointer;padding:8px 10px;display:block;">'
-          + '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">'
-          + '<div style="min-width:0;font-weight:700;font-size:13.5px;">' + escapeHtml(es.name) + tag + '</div>'
-          + '<span style="display:inline-flex;align-items:center;gap:4px;"><span class="badge ' + bcls + '" dir="ltr" style="padding:2px 7px;font-size:10.5px;">' + es.rate + '%</span><span style="color:var(--text-faint);font-size:14px;">‹</span></span>'
+        return '<div class="list-item report-emp-row ' + (es.isRegion ? "region-row" : "") + '" data-remp="' + escapeHtml(es.name) + '" style="cursor:pointer;padding:5px 8px;margin-bottom:4px;display:block;">'
+          + '<div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">'
+          + '<div style="min-width:0;font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(es.name) + tag + '</div>'
+          + '<span style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;font-size:10px;color:var(--text-muted);">'
+          + '<span><b style="color:var(--brand-dark);">' + es.work + '</b>ع</span>'
+          + '<span><b style="color:#1d4ed8;">' + es.leave + '</b>إ</span>'
+          + '<span><b style="color:var(--danger);">' + es.absent + '</b>غ</span>'
+          + '<span class="badge ' + bcls + '" dir="ltr" style="padding:1px 6px;font-size:10px;">' + es.rate + '%</span>'
+          + '<span style="color:var(--text-faint);font-size:13px;line-height:1;">‹</span></span>'
           + '</div>'
-          + '<div class="progress-track" style="height:5px;margin:5px 0 4px;"><div class="progress-fill ' + barCls + '" style="width:' + es.rate + '%;"></div></div>'
-          + '<div style="display:flex;gap:10px;font-size:11px;color:var(--text-muted);">'
-          + '<span>عمل: <strong style="color:var(--brand-dark);">' + es.work + '</strong></span>'
-          + '<span>إجازة: <strong style="color:#1d4ed8;">' + es.leave + '</strong></span>'
-          + '<span>لم يسجل: <strong style="color:var(--danger);">' + es.absent + '</strong></span>'
-          + '</div></div>';
+          + '<div class="progress-track" style="height:4px;margin:4px 0 0;"><div class="progress-fill ' + barCls + '" style="width:' + es.rate + '%;"></div></div>'
+          + '</div>';
       }).join("");
-      bodyHtml = '<div class="card" style="padding:10px 12px;">'
-        + '<h2 class="card-title" style="font-size:13.5px;margin-bottom:6px;"><span>ملخص التزام الفريق (' + empSum.length + ' موظف)</span><span style="font-size:10.5px;color:var(--text-faint);font-weight:600;">اضغط للتفاصيل</span></h2>'
+      bodyHtml = '<div class="card" style="padding:7px 9px;">'
+        + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">'
+        + '<strong style="font-size:12.5px;color:var(--text);">ملخص الفريق (' + empSum.length + ')</strong>'
+        + '<span style="font-size:10px;color:var(--text-faint);">ع=عمل • إ=إجازة • غ=غياب</span></div>'
         + cards + '</div>';
     } else if (viewMode === "days") {
       const dayGroups = {};
@@ -1351,56 +1354,52 @@
       bodyHtml = sortedDates.map(function (dt) {
         const g = dayGroups[dt];
         const expanded = activeDay === dt;
-        return '<div class="card" style="padding:0;margin-bottom:7px;overflow:hidden;">'
-          + '<button type="button" class="report-day-toggle" data-rday="' + escapeHtml(dt) + '" style="width:100%;background:' + (expanded ? "var(--brand-soft)" : "#fff") + ';border:none;padding:9px 12px;display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:pointer;text-align:right;">'
-          + '<span style="font-weight:700;font-size:13px;color:var(--text);">' + escapeHtml(g.day) + ' <span dir="ltr" style="color:var(--text-muted);font-size:11.5px;">(' + escapeHtml(dt) + ')</span></span>'
+        return '<div class="card" style="padding:0;margin-bottom:5px;overflow:hidden;">'
+          + '<button type="button" class="report-day-toggle" data-rday="' + escapeHtml(dt) + '" style="width:100%;background:' + (expanded ? "var(--brand-soft)" : "#fff") + ';border:none;padding:7px 10px;display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:pointer;text-align:right;">'
+          + '<span style="font-weight:700;font-size:12.5px;color:var(--text);">' + escapeHtml(g.day) + ' <span dir="ltr" style="color:var(--text-muted);font-size:11px;">(' + escapeHtml(dt) + ')</span></span>'
           + '<span style="display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;">'
           + '<span style="color:var(--brand-dark);">عمل ' + g.work + '</span>'
           + (g.leave > 0 ? '<span style="color:#1d4ed8;">• إجازة ' + g.leave + '</span>' : '')
           + (g.absent > 0 ? '<span style="color:var(--danger);">• غياب ' + g.absent + '</span>' : '')
           + '<span style="color:var(--text-faint);font-size:13px;">' + (expanded ? "⌄" : "‹") + '</span>'
           + '</span></button>'
-          + (expanded ? '<div style="padding:4px 8px 8px;">' + g.items.map(renderEntryRow).join("") + '</div>' : '')
+          + (expanded ? '<div style="padding:4px 7px 6px;">' + g.items.map(renderEntryRow).join("") + '</div>' : '')
           + '</div>';
       }).join("");
     } else {
       const limit = state.reportLimit || 60;
       const visible = r.filtered.slice(0, limit);
       const moreBtn = r.filtered.length > visible.length
-        ? '<button type="button" id="reportMoreBtn" class="btn btn-soft btn-sm" style="width:100%;margin-top:6px;min-height:34px;font-size:12px;">عرض المزيد (' + (r.filtered.length - visible.length) + ' سجل متبقي)</button>'
+        ? '<button type="button" id="reportMoreBtn" class="btn btn-soft btn-sm" style="width:100%;margin-top:5px;min-height:30px;font-size:11.5px;">عرض المزيد (' + (r.filtered.length - visible.length) + ' متبقي)</button>'
         : '';
-      bodyHtml = '<div class="card" style="padding:10px 12px;"><h2 class="card-title" style="font-size:13.5px;margin-bottom:6px;">السجلات المفصلة (' + r.filtered.length + ')</h2>'
+      bodyHtml = '<div class="card" style="padding:7px 9px;"><div style="font-weight:700;font-size:12.5px;margin-bottom:5px;">السجلات المفصلة (' + r.filtered.length + ')</div>'
         + visible.map(renderEntryRow).join("") + moreBtn + '</div>';
     }
 
-    return '<div class="card" style="padding:10px 12px;margin-bottom:8px;">'
-      + '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">'
-      + '<h2 class="card-title" style="margin:0;font-size:14px;">تصفية التقارير</h2>'
-      + '<div style="display:flex;gap:4px;">'
-      + '<button type="button" class="pill ' + (isTodayPreset ? "active" : "") + '" data-rpreset="today" style="padding:3px 9px;font-size:11px;">اليوم</button>'
-      + '<button type="button" class="pill" data-rpreset="week" style="padding:3px 9px;font-size:11px;">الأسبوع</button>'
-      + '<button type="button" class="pill" data-rpreset="month" style="padding:3px 9px;font-size:11px;">الشهر</button>'
-      + '</div></div>'
-      + '<div class="date-grid" style="gap:7px;margin-bottom:7px;">'
-      + '<div class="field" style="margin:0;"><label for="reportFrom" style="font-size:11px;margin-bottom:2px;">من تاريخ</label><input id="reportFrom" type="date" class="input" style="padding:6px 8px;font-size:12.5px;" value="' + escapeHtml(state.reportFrom) + '" /></div>'
-      + '<div class="field" style="margin:0;"><label for="reportTo" style="font-size:11px;margin-bottom:2px;">إلى تاريخ</label><input id="reportTo" type="date" class="input" style="padding:6px 8px;font-size:12.5px;" value="' + escapeHtml(state.reportTo) + '" /></div>'
+    return '<div class="card" style="padding:7px 9px;margin-bottom:6px;">'
+      + '<div class="date-grid" style="gap:5px;margin-bottom:5px;">'
+      + '<input id="reportFrom" type="date" aria-label="من تاريخ" class="input" style="padding:4px 6px;font-size:11.5px;height:31px;" value="' + escapeHtml(state.reportFrom) + '" />'
+      + '<input id="reportTo" type="date" aria-label="إلى تاريخ" class="input" style="padding:4px 6px;font-size:11.5px;height:31px;" value="' + escapeHtml(state.reportTo) + '" />'
       + '</div>'
-      + '<div class="date-grid" style="gap:7px;margin-bottom:8px;">'
-      + '<div class="field" style="margin:0;"><label for="reportEmp" style="font-size:11px;margin-bottom:2px;">الموظف (' + names.length + ')</label><select id="reportEmp" class="select" style="padding:6px 8px;font-size:12.5px;"><option value="all">الكل (' + names.length + ')</option>'
+      + '<div class="date-grid" style="gap:5px;margin-bottom:5px;">'
+      + '<select id="reportEmp" aria-label="الموظف" class="select" style="padding:3px 6px;font-size:11.5px;height:31px;"><option value="all">كل الموظفين (' + names.length + ')</option>'
       + names.map(function (n) { return '<option value="' + escapeHtml(n) + '" ' + (state.reportEmp === n ? "selected" : "") + '>' + escapeHtml(n) + '</option>'; }).join("")
-      + '</select></div>'
-      + '<div class="field" style="margin:0;"><label for="reportSort" style="font-size:11px;margin-bottom:2px;">الترتيب حسب</label><select id="reportSort" class="select" style="padding:6px 8px;font-size:12.5px;">'
+      + '</select>'
+      + '<select id="reportSort" aria-label="الترتيب" class="select" style="padding:3px 6px;font-size:11.5px;height:31px;">'
       + '<option value="region" ' + (state.reportSort === "region" ? "selected" : "") + '>★ المنطقة أولاً</option>'
       + '<option value="time" ' + (state.reportSort === "time" ? "selected" : "") + '>وقت التسجيل</option>'
       + '<option value="alpha" ' + (state.reportSort === "alpha" ? "selected" : "") + '>أبجدي (الاسم)</option>'
       + '<option value="location" ' + (state.reportSort === "location" ? "selected" : "") + '>مقر التواجد</option>'
       + '<option value="signOffice" ' + (state.reportSort === "signOffice" ? "selected" : "") + '>مقر التوقيع</option>'
-      + '</select></div>'
+      + '</select>'
       + '</div>'
-      + '<div style="display:flex;gap:6px;">'
-      + '<button type="button" id="applyReportFilter" class="btn btn-primary btn-sm" style="flex:1;min-height:36px;font-size:12.5px;">عرض النتائج</button>'
-      + '<button type="button" id="printReportBtn" class="btn btn-outline btn-sm" style="width:auto;min-height:36px;padding:0 11px;font-size:12px;" title="طباعة أو حفظ PDF">🖨️ PDF</button>'
-      + '<button type="button" id="exportCsvBtn" class="btn btn-soft btn-sm" style="width:auto;min-height:36px;padding:0 11px;font-size:12px;">CSV</button>'
+      + '<div style="display:flex;align-items:center;gap:4px;">'
+      + '<button type="button" class="pill ' + (isTodayPreset ? "active" : "") + '" data-rpreset="today" style="padding:3px 8px;font-size:10.5px;">اليوم</button>'
+      + '<button type="button" class="pill" data-rpreset="week" style="padding:3px 8px;font-size:10.5px;">أسبوع</button>'
+      + '<button type="button" class="pill" data-rpreset="month" style="padding:3px 8px;font-size:10.5px;">شهر</button>'
+      + '<button type="button" id="applyReportFilter" class="btn btn-primary btn-sm" style="flex:1;min-height:29px;padding:0 8px;font-size:11.5px;">عرض</button>'
+      + '<button type="button" id="printReportBtn" class="btn btn-outline btn-sm" style="width:auto;min-height:29px;padding:0 8px;font-size:11px;" title="طباعة أو حفظ PDF">🖨️</button>'
+      + '<button type="button" id="exportCsvBtn" class="btn btn-soft btn-sm" style="width:auto;min-height:29px;padding:0 8px;font-size:11px;">CSV</button>'
       + '</div></div>'
       + kpiStrip
       + filterBars

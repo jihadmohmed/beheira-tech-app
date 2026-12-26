@@ -1,9 +1,9 @@
-const CACHE_NAME = "beheira-it-v37";
+const CACHE_NAME = "beheira-it-v38";
 const ASSETS = [
   "./",
   "./index.html",
   "./styles.css?v=29",
-  "./app.js?v=37",
+  "./app.js?v=38",
   "./manifest.json?v=22",
   "./icon-192.png?v=14",
   "./icon-512.png?v=14",
