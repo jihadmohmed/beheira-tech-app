@@ -933,9 +933,15 @@
   function normAr(text) {
     const n = String(text || "")
       .trim()
+      .toLowerCase()
+      .replace(/[٠-٩]/g, function (d) { return String(d.charCodeAt(0) - 1632); })
+      .replace(/[۰-۹]/g, function (d) { return String(d.charCodeAt(0) - 1776); })
+      .replace(/[\u064B-\u065F\u0670\u0640]/g, "") // تشكيل وتطويل
       .replace(/[أإآ]/g, "ا")
       .replace(/ة/g, "ه")
       .replace(/ى/g, "ي")
+      .replace(/ؤ/g, "و")
+      .replace(/ئ/g, "ي")
       .replace(/\s+/g, " ");
     const map = {
       "احمد داهش": "احمد الداهش",
@@ -1279,47 +1285,25 @@
     }
   }
 
-  function viewCiscoDirectory() {
-    if (state.ciscoLoading) {
-      return '<div class="card empty-state">جاري تحميل دليل السيسكو لجميع قطاعات البريد المصري... ⏳<br><span style="font-size:11.5px;color:var(--text-faint);">(سيُحفظ على جهازك للعمل أوفلاين بسرعة فائقة بعد التحميل الأول)</span></div>';
-    }
-    const rows = state.ciscoRows;
-    if (!rows || rows.length === 0) {
-      return '<div class="card empty-state">تعذر تحميل دليل السيسكو حالياً.<div style="margin-top:10px;"><button type="button" id="ciscoRetryBtn" class="btn btn-primary btn-sm">↻ إعادة المحاولة</button></div></div>';
-    }
-
-    const favSet = new Set(state.ciscoFavs || []);
-    const sectorSet = new Set();
-    const regionSet = new Set();
-    rows.forEach(function (r) {
-      if (r[0]) sectorSet.add(r[0]);
-      if (state.ciscoSector === "all" || normAr(r[0]) === normAr(state.ciscoSector)) {
-        if (r[1]) regionSet.add(r[1]);
-      }
-    });
-    const sectors = Array.from(sectorSet).sort(function (a, b) { return a.localeCompare(b, "ar"); });
-    const regions = Array.from(regionSet).sort(function (a, b) { return a.localeCompare(b, "ar"); });
-
-    if (state.ciscoRegion !== "all" && !regions.some(function (x) { return normAr(x) === normAr(state.ciscoRegion); })) {
-      state.ciscoRegion = "all";
-    }
-
+  function computeCiscoFiltered(rows, favSet) {
     const qNorm = normAr(state.ciscoQuery);
-    const filtered = rows.filter(function (r) {
+    const qTokens = qNorm ? qNorm.split(" ").filter(Boolean) : [];
+    return (rows || []).filter(function (r) {
       const key = ciscoEntryKey(r);
       if (state.ciscoFavOnly && !favSet.has(key)) return false;
-      if (!state.ciscoFavOnly && !qNorm) {
-        if (state.ciscoSector !== "all" && normAr(r[0]) !== normAr(state.ciscoSector)) return false;
-        if (state.ciscoRegion !== "all" && normAr(r[1]) !== normAr(state.ciscoRegion)) return false;
-      } else if (qNorm) {
-        if (state.ciscoSector !== "all" && normAr(r[0]) !== normAr(state.ciscoSector)) return false;
-        if (state.ciscoRegion !== "all" && normAr(r[1]) !== normAr(state.ciscoRegion)) return false;
-        const hay = normAr((r[2] || "") + " " + (r[3] || "") + " " + (r[4] || "") + " " + (r[1] || ""));
-        if (!hay.includes(qNorm)) return false;
+      if (state.ciscoSector !== "all" && normAr(r[0]) !== normAr(state.ciscoSector)) return false;
+      if (state.ciscoRegion !== "all" && normAr(r[1]) !== normAr(state.ciscoRegion)) return false;
+      if (qTokens.length > 0) {
+        const hay = normAr((r[2] || "") + " " + (r[3] || "") + " " + (r[4] || "") + " " + (r[1] || "") + " " + (r[0] || ""));
+        for (let i = 0; i < qTokens.length; i++) {
+          if (!hay.includes(qTokens[i])) return false;
+        }
       }
       return true;
     });
+  }
 
+  function buildCiscoResultsHtml(filtered, favSet) {
     const visible = filtered.slice(0, state.ciscoLimit || 40);
     const cardsHtml = visible.map(function (r, idx) {
       const key = ciscoEntryKey(r);
@@ -1361,15 +1345,96 @@
     }).join("");
 
     const moreBtn = filtered.length > visible.length
-      ? '<button type="button" id="ciscoMoreBtn" class="btn btn-soft" style="margin-top:4px;font-size:13.5px;">عرض المزيد (' + (filtered.length - visible.length) + ' متبقي)</button>'
+      ? '<button type="button" id="ciscoMoreBtn" class="btn btn-soft" style="margin-top:4px;font-size:13px;">عرض المزيد (' + (filtered.length - visible.length) + ' متبقي)</button>'
       : '';
+
+    return (cardsHtml || '<div class="card empty-state">لا توجد نتائج مطابقة للبحث</div>') + moreBtn;
+  }
+
+  function updateCiscoResultsInPlace() {
+    const wrap = $("ciscoResultsWrap");
+    if (!wrap) { render(); return; }
+    const favSet = new Set(state.ciscoFavs || []);
+    const filtered = computeCiscoFiltered(state.ciscoRows || [], favSet);
+    wrap.innerHTML = buildCiscoResultsHtml(filtered, favSet);
+    const cnt = $("ciscoAllCount");
+    if (cnt) cnt.textContent = String(filtered.length);
+    bindCiscoCardEvents();
+  }
+
+  function bindCiscoCardEvents() {
+    document.querySelectorAll(".cisco-fav-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const key = btn.getAttribute("data-cisco-fav");
+        const idx = state.ciscoFavs.indexOf(key);
+        if (idx >= 0) state.ciscoFavs.splice(idx, 1);
+        else state.ciscoFavs.push(key);
+        saveCiscoFavs();
+        render();
+      });
+    });
+    document.querySelectorAll(".cisco-copy-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const val = btn.getAttribute("data-copy");
+        const lbl = btn.getAttribute("data-label") || "";
+        if (navigator.clipboard) navigator.clipboard.writeText(val).catch(function () {});
+        showToast("تم نسخ " + lbl + ": " + val, "ok");
+      });
+    });
+    document.querySelectorAll(".cisco-fix-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        openCiscoCorrectionModal({
+          sector: btn.getAttribute("data-cisco-sector") || "",
+          region: btn.getAttribute("data-cisco-region") || "",
+          name: btn.getAttribute("data-cisco-name") || "",
+          phone: btn.getAttribute("data-cisco-phone") || "",
+          email: btn.getAttribute("data-cisco-email") || ""
+        });
+      });
+    });
+    const cMore = $("ciscoMoreBtn");
+    if (cMore) {
+      cMore.addEventListener("click", function () {
+        state.ciscoLimit = (state.ciscoLimit || 40) + 40;
+        updateCiscoResultsInPlace();
+      });
+    }
+  }
+
+  function viewCiscoDirectory() {
+    if (state.ciscoLoading) {
+      return '<div class="card empty-state">جاري تحميل دليل السيسكو لجميع قطاعات البريد المصري... ⏳<br><span style="font-size:11.5px;color:var(--text-faint);">(سيُحفظ على جهازك للعمل أوفلاين بسرعة فائقة بعد التحميل الأول)</span></div>';
+    }
+    const rows = state.ciscoRows;
+    if (!rows || rows.length === 0) {
+      return '<div class="card empty-state">تعذر تحميل دليل السيسكو حالياً.<div style="margin-top:10px;"><button type="button" id="ciscoRetryBtn" class="btn btn-primary btn-sm">↻ إعادة المحاولة</button></div></div>';
+    }
+
+    const favSet = new Set(state.ciscoFavs || []);
+    const sectorSet = new Set();
+    const regionSet = new Set();
+    rows.forEach(function (r) {
+      if (r[0]) sectorSet.add(r[0]);
+      if (state.ciscoSector === "all" || normAr(r[0]) === normAr(state.ciscoSector)) {
+        if (r[1]) regionSet.add(r[1]);
+      }
+    });
+    const sectors = Array.from(sectorSet).sort(function (a, b) { return a.localeCompare(b, "ar"); });
+    const regions = Array.from(regionSet).sort(function (a, b) { return a.localeCompare(b, "ar"); });
+
+    if (state.ciscoRegion !== "all" && !regions.some(function (x) { return normAr(x) === normAr(state.ciscoRegion); })) {
+      state.ciscoRegion = "all";
+    }
+
+    const filtered = computeCiscoFiltered(rows, favSet);
+    const resultsHtml = buildCiscoResultsHtml(filtered, favSet);
 
     const pushChip = state.oneSignalSubId
       ? '<span title="إشعارات التحديثات مفعّلة" style="font-size:11px;font-weight:700;color:var(--brand-dark);background:var(--brand-soft);border:1px solid rgba(0,127,62,0.22);border-radius:999px;padding:4px 9px;white-space:nowrap;">🔔 مفعّل ✓</span>'
       : '<button type="button" id="ciscoEnablePushBtn" style="font-size:11px;font-weight:700;color:var(--brand-dark);background:var(--brand-soft);border:1px solid rgba(0,127,62,0.28);border-radius:999px;padding:4px 9px;cursor:pointer;white-space:nowrap;">🔔 ' + (getNotificationPermissionState() === "granted" ? 'ربط' : 'إشعارات') + '</button>';
 
     return '<div class="card cisco-filter-card" style="padding:10px;margin-bottom:8px;">'
-      + '<input id="ciscoSearchInput" class="input" type="search" style="font-size:13.5px;padding:8px 11px;margin-bottom:7px;" placeholder="🔍 ابحث باسم المكتب أو الرقم أو الإيميل..." value="' + escapeHtml(state.ciscoQuery) + '" />'
+      + '<input id="ciscoSearchInput" class="input" type="search" autocomplete="off" style="font-size:13.5px;padding:8px 11px;margin-bottom:7px;" placeholder="🔍 ابحث باسم المكتب أو الرقم أو الإيميل..." value="' + escapeHtml(state.ciscoQuery) + '" />'
       + '<div class="date-grid" style="gap:7px;margin-bottom:8px;">'
       + '<select id="ciscoSectorSel" class="select" aria-label="القطاع" style="font-size:13px;padding:6px 8px;">'
       + '<option value="all" ' + (state.ciscoSector === "all" ? "selected" : "") + '>كل القطاعات</option>'
@@ -1382,7 +1447,7 @@
       + '</div>'
       + '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">'
       + '<div style="display:flex;align-items:center;gap:5px;">'
-      + '<button type="button" class="pill ' + (!state.ciscoFavOnly ? "active" : "") + '" data-ciscofavmode="0" style="padding:4px 10px;font-size:11.5px;">الكل (' + filtered.length + ')</button>'
+      + '<button type="button" class="pill ' + (!state.ciscoFavOnly ? "active" : "") + '" data-ciscofavmode="0" style="padding:4px 10px;font-size:11.5px;">الكل (<span id="ciscoAllCount">' + filtered.length + '</span>)</button>'
       + '<button type="button" class="pill ' + (state.ciscoFavOnly ? "active" : "") + '" data-ciscofavmode="1" style="padding:4px 10px;font-size:11.5px;">★ (' + favSet.size + ')</button>'
       + '</div>'
       + '<div style="display:flex;align-items:center;gap:5px;">'
@@ -1395,8 +1460,7 @@
       + '<span>إجمالي الدليل: ' + rows.length + ' جهة</span>'
       + (state.ciscoUpdatedAt ? '<span>آخر تحديث: <span dir="ltr">' + escapeHtml(state.ciscoUpdatedAt) + '</span></span>' : '')
       + '</div>'
-      + (cardsHtml || '<div class="card empty-state">لا توجد نتائج مطابقة للبحث</div>')
-      + moreBtn;
+      + '<div id="ciscoResultsWrap">' + resultsHtml + '</div>';
   }
 
   // ---------- Settings & Push Testing ----------
@@ -1686,10 +1750,7 @@
       cSearch.addEventListener("input", function () {
         state.ciscoQuery = cSearch.value;
         state.ciscoLimit = 40;
-        const pos = cSearch.selectionStart;
-        render();
-        const ref = $("ciscoSearchInput");
-        if (ref) { ref.focus(); ref.setSelectionRange(pos, pos); }
+        updateCiscoResultsInPlace();
       });
     }
     document.querySelectorAll(".pill[data-ciscofavmode]").forEach(function (pill) {
