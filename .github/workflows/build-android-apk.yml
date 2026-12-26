@@ -105,11 +105,39 @@ jobs:
           print("Generated all official Egypt Post Android launcher icons successfully.")
           EOF
 
-      - name: Fix Android status bar insets and colors (Egypt Post green + white icons)
+      - name: Configure Firebase FCM & Native OneSignal Android SDK
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "Warning: GOOGLE_SERVICES_JSON secret not set; skipping native OneSignal setup."
+            exit 0
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
           python3 - <<'EOF'
-          import os
+          import os, re
 
+          # 1) Add OneSignal 5.x SDK dependency to android/app/build.gradle
+          gradle_path = "android/app/build.gradle"
+          with open(gradle_path, "r", encoding="utf-8") as f:
+              g = f.read()
+          if "com.onesignal:OneSignal" not in g:
+              dep_line = "    implementation 'com.onesignal:OneSignal:[5.1.6, 5.1.99]'\n"
+              g = re.sub(r"(dependencies\s*\{)", r"\1\n" + dep_line, g, count=1)
+              with open(gradle_path, "w", encoding="utf-8") as f:
+                  f.write(g)
+
+          # 2) Ensure POST_NOTIFICATIONS permission in AndroidManifest.xml (Android 13+)
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          with open(manifest_path, "r", encoding="utf-8") as f:
+              m = f.read()
+          perm = '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />'
+          if "android.permission.POST_NOTIFICATIONS" not in m:
+              m = m.replace("</manifest>", perm + "\n</manifest>", 1)
+              with open(manifest_path, "w", encoding="utf-8") as f:
+                  f.write(m)
+
+          # 3) Write MainActivity.java with Egypt Post status bar + Native OneSignal Push init
           main_activity_path = "android/app/src/main/java/org/egyptpost/beheira/support/MainActivity.java"
           main_activity_code = """package org.egyptpost.beheira.support;
 
@@ -123,11 +151,20 @@ jobs:
           import androidx.core.view.WindowInsetsCompat;
           import androidx.core.view.WindowInsetsControllerCompat;
           import com.getcapacitor.BridgeActivity;
+          import com.onesignal.Continue;
+          import com.onesignal.OneSignal;
 
           public class MainActivity extends BridgeActivity {
+              private static final String ONESIGNAL_APP_ID = "cb2947ae-bc69-4500-9288-1cf7b367d279";
+
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
+
+                  // Native OneSignal + Firebase FCM initialization (works even when APK is closed)
+                  OneSignal.initWithContext(this, ONESIGNAL_APP_ID);
+                  OneSignal.getNotifications().requestPermission(false, Continue.none());
+
                   Window window = getWindow();
                   int brandGreen = Color.parseColor("#007F3E");
 
@@ -154,13 +191,12 @@ jobs:
               }
           }
           """
-          # Remove accidental leading indentation (10 spaces)
           lines = [line[10:] if line.startswith("          ") else line for line in main_activity_code.splitlines()]
           os.makedirs(os.path.dirname(main_activity_path), exist_ok=True)
           with open(main_activity_path, "w", encoding="utf-8") as f:
               f.write("\n".join(lines) + "\n")
 
-          # Also paint windowBackground/statusBarColor cleanly in styles.xml
+          # 4) Paint statusBarColor cleanly in styles.xml
           styles_path = "android/app/src/main/res/values/styles.xml"
           if os.path.exists(styles_path):
               with open(styles_path, "r", encoding="utf-8") as f:
@@ -175,7 +211,7 @@ jobs:
                   with open(styles_path, "w", encoding="utf-8") as f:
                       f.write(xml)
 
-          print("Patched MainActivity.java and styles.xml for Android system bars.")
+          print("Configured Firebase FCM + Native OneSignal SDK successfully.")
           EOF
 
       - name: Build Debug APK (installable directly)
