@@ -656,17 +656,9 @@
         backBtn.style.fontWeight = "800";
         backBtn.style.whiteSpace = "nowrap";
       }
-      const backStrip = '<div style="margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--brand-soft);border:1px solid rgba(0,127,62,0.2);border-radius:12px;padding:8px 12px;">'
-        + '<span style="font-size:12px;font-weight:700;color:var(--brand-dark);">تصفح دليل السيسكو لجميع الفروع</span>'
-        + '<button type="button" id="ciscoGuestBackBtn" class="btn btn-primary btn-sm" style="width:auto;padding:6px 12px;font-size:12px;white-space:nowrap;">← الرئيسية / الدخول</button>'
-        + '</div>';
-      $("mainContent").innerHTML = backStrip + viewCiscoDirectory();
+      $("mainContent").innerHTML = viewCiscoDirectory();
       if (!state.ciscoRows && !state.ciscoLoading) loadCiscoDirectory(false);
       bindViewEvents();
-      const guestBack = $("ciscoGuestBackBtn");
-      if (guestBack) {
-        guestBack.addEventListener("click", exitGuestCiscoMode);
-      }
       return;
     }
 
@@ -1372,39 +1364,36 @@
       ? '<button type="button" id="ciscoMoreBtn" class="btn btn-soft" style="margin-top:4px;font-size:13.5px;">عرض المزيد (' + (filtered.length - visible.length) + ' متبقي)</button>'
       : '';
 
-    return '<div class="card cisco-filter-card">'
-      + '<h2 class="card-title" style="margin-bottom:8px;"><span>بحث وتصفية <span class="badge badge-ok" style="margin-right:4px;font-size:11.5px;">' + rows.length + ' جهة</span></span>'
-      + '<button type="button" id="ciscoRefreshBtn" class="btn btn-outline btn-sm">↻ تحديث</button></h2>'
-      + (state.ciscoUpdatedAt
-        ? '<div style="font-size:11.5px;font-weight:700;color:var(--brand-dark);background:var(--gold-soft);border:1px solid rgba(197,155,39,0.35);border-radius:9px;padding:5px 10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;"><span>🔄 آخر تحديث للدليل</span><span dir="ltr">' + escapeHtml(state.ciscoUpdatedAt) + '</span></div>'
-        : '')
-      + '<div class="date-grid" style="margin-bottom:7px;">'
-      + '<div class="field" style="margin:0;"><label for="ciscoSectorSel" style="font-size:12px;">القطاع</label><select id="ciscoSectorSel" class="select" style="font-size:13.5px;padding:8px 10px;">'
+    const pushChip = state.oneSignalSubId
+      ? '<span title="إشعارات التحديثات مفعّلة" style="font-size:11px;font-weight:700;color:var(--brand-dark);background:var(--brand-soft);border:1px solid rgba(0,127,62,0.22);border-radius:999px;padding:4px 9px;white-space:nowrap;">🔔 مفعّل ✓</span>'
+      : '<button type="button" id="ciscoEnablePushBtn" style="font-size:11px;font-weight:700;color:var(--brand-dark);background:var(--brand-soft);border:1px solid rgba(0,127,62,0.28);border-radius:999px;padding:4px 9px;cursor:pointer;white-space:nowrap;">🔔 ' + (getNotificationPermissionState() === "granted" ? 'ربط' : 'إشعارات') + '</button>';
+
+    return '<div class="card cisco-filter-card" style="padding:10px;margin-bottom:8px;">'
+      + '<input id="ciscoSearchInput" class="input" type="search" style="font-size:13.5px;padding:8px 11px;margin-bottom:7px;" placeholder="🔍 ابحث باسم المكتب أو الرقم أو الإيميل..." value="' + escapeHtml(state.ciscoQuery) + '" />'
+      + '<div class="date-grid" style="gap:7px;margin-bottom:8px;">'
+      + '<select id="ciscoSectorSel" class="select" aria-label="القطاع" style="font-size:13px;padding:6px 8px;">'
       + '<option value="all" ' + (state.ciscoSector === "all" ? "selected" : "") + '>كل القطاعات</option>'
       + sectors.map(function (s) { return '<option value="' + escapeHtml(s) + '" ' + (normAr(state.ciscoSector) === normAr(s) ? "selected" : "") + '>' + escapeHtml(s) + '</option>'; }).join("")
-      + '</select></div>'
-      + '<div class="field" style="margin:0;"><label for="ciscoRegionSel" style="font-size:12px;">المنطقة</label><select id="ciscoRegionSel" class="select" style="font-size:13.5px;padding:8px 10px;">'
+      + '</select>'
+      + '<select id="ciscoRegionSel" class="select" aria-label="المنطقة" style="font-size:13px;padding:6px 8px;">'
       + '<option value="all" ' + (state.ciscoRegion === "all" ? "selected" : "") + '>كل المناطق</option>'
       + regions.map(function (rg) { return '<option value="' + escapeHtml(rg) + '" ' + (normAr(state.ciscoRegion) === normAr(rg) ? "selected" : "") + '>' + escapeHtml(rg) + '</option>'; }).join("")
-      + '</select></div>'
+      + '</select>'
       + '</div>'
-      + '<div class="field" style="margin-bottom:6px;"><input id="ciscoSearchInput" class="input" type="search" style="font-size:14px;padding:9px 11px;" placeholder="ابحث باسم المكتب أو الرقم أو الإيميل..." value="' + escapeHtml(state.ciscoQuery) + '" /></div>'
-      + '<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--text-muted);margin-bottom:6px;">'
-      + '<span>النتائج: <strong>' + filtered.length + '</strong></span>'
-      + '<a href="download.html" style="color:var(--brand);text-decoration:none;font-weight:700;">📲 رابط وباركود التطبيق</a>'
+      + '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">'
+      + '<div style="display:flex;align-items:center;gap:5px;">'
+      + '<button type="button" class="pill ' + (!state.ciscoFavOnly ? "active" : "") + '" data-ciscofavmode="0" style="padding:4px 10px;font-size:11.5px;">الكل (' + filtered.length + ')</button>'
+      + '<button type="button" class="pill ' + (state.ciscoFavOnly ? "active" : "") + '" data-ciscofavmode="1" style="padding:4px 10px;font-size:11.5px;">★ (' + favSet.size + ')</button>'
       + '</div>'
-      + (function () {
-          if (state.oneSignalSubId) {
-            return '<div style="font-size:11.5px;font-weight:700;color:var(--brand-dark);background:var(--brand-soft);border-radius:9px;padding:6px 10px;text-align:center;">🔔 إشعارات التحديثات والأخبار مربوطة ومفعّلة على هذا الجهاز ✅</div>';
-          }
-          return '<button type="button" id="ciscoEnablePushBtn" class="btn btn-soft btn-sm" style="width:100%;font-size:12px;padding:7px 10px;border:1px solid rgba(0,127,62,0.25);">🔔 '
-            + (getNotificationPermissionState() === "granted" ? 'إتمام ربط الإشعارات على هذا الجهاز' : 'تفعيل إشعارات الأخبار وتحديثات الدليل')
-            + '</button>';
-        })()
+      + '<div style="display:flex;align-items:center;gap:5px;">'
+      + pushChip
+      + '<a href="download.html" title="رابط وباركود التطبيق" style="font-size:11px;font-weight:700;color:var(--brand);background:#fff;border:1px solid var(--line-strong);border-radius:999px;padding:4px 9px;text-decoration:none;white-space:nowrap;">📲 QR</a>'
       + '</div>'
-      + '<div class="filter-row">'
-      + '<button type="button" class="pill ' + (!state.ciscoFavOnly ? "active" : "") + '" data-ciscofavmode="0">الكل</button>'
-      + '<button type="button" class="pill ' + (state.ciscoFavOnly ? "active" : "") + '" data-ciscofavmode="1">★ المفضلة (' + favSet.size + ')</button>'
+      + '</div>'
+      + '</div>'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--text-faint);margin:0 4px 7px;">'
+      + '<span>إجمالي الدليل: ' + rows.length + ' جهة</span>'
+      + (state.ciscoUpdatedAt ? '<span>آخر تحديث: <span dir="ltr">' + escapeHtml(state.ciscoUpdatedAt) + '</span></span>' : '')
       + '</div>'
       + (cardsHtml || '<div class="card empty-state">لا توجد نتائج مطابقة للبحث</div>')
       + moreBtn;
