@@ -927,6 +927,29 @@
   }
 
   // ---------- Manager Views ----------
+  function formatEgyptWhatsApp(rawPhone) {
+    let digits = String(rawPhone || "")
+      .replace(/[٠-٩]/g, function (d) { return String(d.charCodeAt(0) - 1632); })
+      .replace(/[۰-۹]/g, function (d) { return String(d.charCodeAt(0) - 1776); })
+      .replace(/\D/g, "");
+    if (!digits) return "";
+    if (digits.startsWith("0020")) digits = digits.slice(2);
+    else if (digits.startsWith("0") && digits.length === 11) digits = "2" + digits;
+    else if (digits.startsWith("1") && digits.length === 10) digits = "20" + digits;
+    return digits;
+  }
+
+  function getEmployeePhone(empName) {
+    const target = normAr(empName);
+    const list = state.adminUsers || [];
+    for (let i = 0; i < list.length; i++) {
+      if (normAr(list[i].name) === target && list[i].phone) {
+        return formatEgyptWhatsApp(list[i].phone);
+      }
+    }
+    return "";
+  }
+
   function viewAdminToday() {
     const d = state.adminDash;
     if (!d) return '<div class="card empty-state">جاري تحميل التمام اليومي...</div>';
@@ -941,19 +964,44 @@
     });
 
     const lateList = d.teamStatus.filter(function (t) { return t.status === "absent"; });
+    const appLink = "https://jihadmohmed.github.io/beheira-tech-app/";
+
+    const groupMsgLines = [
+      "⚠️ *تنبيه تسجيل التواجد اليومي*",
+      "📅 التاريخ: " + (d.todayDate || ""),
+      "",
+      "السادة الزملاء الذين لم يقوموا بالتسجيل حتى الآن (" + lateList.length + "):"
+    ];
+    lateList.forEach(function (u, i) {
+      groupMsgLines.push((i + 1) + ". " + u.name);
+    });
+    groupMsgLines.push("");
+    groupMsgLines.push("برجاء سرعة تسجيل التواجد قبل الساعة 9:30 صباحاً عبر بوابة البريد المصري:");
+    groupMsgLines.push(appLink);
+    const groupWaUrl = "https://wa.me/?text=" + encodeURIComponent(groupMsgLines.join("\n"));
 
     const rows = list.map(function (t) {
       const sign = getUserSignInfo(t.name);
       const badgeCls = t.status === "present" ? "badge-ok" : (t.status === "leave" ? "badge-leave" : "badge-absent");
       const badgeLbl = t.status === "present" ? "مسجل" : (t.status === "leave" ? "إجازة" : "لم يسجل");
-      const remindBtn = t.status === "absent"
-        ? '<button type="button" class="btn btn-danger-soft btn-sm remind-one-btn" data-name="' + escapeHtml(t.name) + '">🔔 تنبيه</button>'
-        : '<span class="time-txt">' + escapeHtml(t.time) + '</span>';
+      let sideActions = '<span class="time-txt">' + escapeHtml(t.time) + '</span>';
+      if (t.status === "absent") {
+        const waPhone = getEmployeePhone(t.name);
+        const singleMsg = "السلام عليكم أ/ " + t.name + " 👋\n"
+          + "تذكير سريع: لم يتم تسجيل تواجدك اليومي عن يوم (" + (d.todayDate || "") + ") حتى الآن.\n"
+          + "برجاء التسجيل قبل الساعة 9:30 ص عبر بوابة البريد المصري:\n"
+          + appLink;
+        const waUrl = (waPhone ? ("https://wa.me/" + waPhone) : "https://wa.me/") + "?text=" + encodeURIComponent(singleMsg);
+        sideActions = '<div style="display:flex;align-items:center;gap:4px;">'
+          + '<a href="' + escapeHtml(waUrl) + '" target="_blank" rel="noopener" title="إرسال واتساب لـ ' + escapeHtml(t.name) + '" class="btn btn-soft btn-sm" style="width:auto;padding:4px 8px;font-size:12px;text-decoration:none;border:1px solid rgba(0,127,62,0.28);">💬</a>'
+          + '<button type="button" class="btn btn-danger-soft btn-sm remind-one-btn" data-name="' + escapeHtml(t.name) + '" style="width:auto;padding:4px 8px;font-size:11.5px;">🔔 تنبيه</button>'
+          + '</div>';
+      }
       return '<div class="list-item ' + (sign.isRegion ? "region-row" : "") + '"><div class="list-main"><div class="title">'
         + escapeHtml(t.name) + formatSignTag(sign)
         + (t.hasPush ? ' <span title="مفعل الإشعارات" style="font-size:11px;">🔔</span>' : '') + '</div>'
         + '<div class="sub">' + escapeHtml(t.location) + (t.reason && t.reason !== "-" ? " • " + escapeHtml(cleanReason(t.reason)) : "") + '</div></div>'
-        + '<div class="list-side"><span class="badge ' + badgeCls + '">' + badgeLbl + '</span>' + remindBtn + '</div></div>';
+        + '<div class="list-side"><span class="badge ' + badgeCls + '">' + badgeLbl + '</span>' + sideActions + '</div></div>';
     }).join("");
 
     return '<div class="kpi-grid">'
@@ -963,7 +1011,10 @@
       + '<div class="kpi red"><div class="num">' + d.kpis.absent + '</div><div class="lbl">لم يسجل</div></div>'
       + '</div>'
       + (lateList.length > 0
-        ? '<button type="button" id="remindAllLateBtn" class="btn btn-danger-soft" style="margin-bottom:12px;">🔔 إرسال تنبيه عاجل لكل غير المسجلين (' + lateList.length + ')</button>'
+        ? '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">'
+          + '<button type="button" id="remindAllLateBtn" class="btn btn-danger-soft btn-sm" style="width:100%;font-size:12px;">🔔 تنبيه الكل (' + lateList.length + ')</button>'
+          + '<a href="' + escapeHtml(groupWaUrl) + '" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="width:100%;font-size:12px;text-decoration:none;">💬 واتساب الجروب (' + lateList.length + ')</a>'
+          + '</div>'
         : '')
       + '<div class="filter-row">'
       + '<button type="button" class="pill ' + (state.adminFilter === "all" ? "active" : "") + '" data-filter="all">الكل (' + d.kpis.total + ')</button>'
