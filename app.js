@@ -966,6 +966,10 @@
     const lateList = d.teamStatus.filter(function (t) { return t.status === "absent"; });
     const appLink = "https://jihadmohmed.github.io/beheira-tech-app/";
 
+    const waSvgPath = '<path fill="currentColor" d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.46 0 .09 5.37.09 11.97c0 2.11.55 4.17 1.6 5.99L0 24l6.2-1.62a11.94 11.94 0 0 0 5.86 1.5h.01c6.6 0 11.97-5.37 11.97-11.97 0-3.2-1.25-6.2-3.52-8.43ZM12.06 21.85h-.01a9.9 9.9 0 0 1-5.05-1.39l-.36-.21-3.68.96.98-3.59-.23-.37a9.87 9.87 0 0 1-1.52-5.28c0-5.46 4.44-9.9 9.9-9.9 2.64 0 5.13 1.03 7 2.9a9.83 9.83 0 0 1 2.9 7c0 5.46-4.44 9.88-9.93 9.88Zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.62.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35Z"/>';
+    const waIconGreen = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" style="display:block;color:#16a34a;">' + waSvgPath + '</svg>';
+    const waIconWhite = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" style="display:block;color:#fff;flex-shrink:0;">' + waSvgPath + '</svg>';
+
     const groupMsgLines = [
       "⚠️ *تنبيه تسجيل التواجد اليومي*",
       "📅 التاريخ: " + (d.todayDate || ""),
@@ -973,7 +977,7 @@
       "السادة الزملاء الذين لم يقوموا بالتسجيل حتى الآن (" + lateList.length + "):"
     ];
     lateList.forEach(function (u, i) {
-      groupMsgLines.push((i + 1) + ". " + u.name);
+      groupMsgLines.push((i + 1) + ". @" + u.name);
     });
     groupMsgLines.push("");
     groupMsgLines.push("برجاء سرعة تسجيل التواجد قبل الساعة 9:30 صباحاً عبر بوابة البريد المصري:");
@@ -993,15 +997,21 @@
           + appLink;
         const waUrl = (waPhone ? ("https://wa.me/" + waPhone) : "https://wa.me/") + "?text=" + encodeURIComponent(singleMsg);
         sideActions = '<div style="display:flex;align-items:center;gap:4px;">'
-          + '<a href="' + escapeHtml(waUrl) + '" target="_blank" rel="noopener" title="إرسال واتساب لـ ' + escapeHtml(t.name) + '" class="btn btn-soft btn-sm" style="width:auto;padding:4px 8px;font-size:12px;text-decoration:none;border:1px solid rgba(0,127,62,0.28);">💬</a>'
-          + '<button type="button" class="btn btn-danger-soft btn-sm remind-one-btn" data-name="' + escapeHtml(t.name) + '" style="width:auto;padding:4px 8px;font-size:11.5px;">🔔 تنبيه</button>'
+          + '<a href="' + escapeHtml(waUrl) + '" target="_blank" rel="noopener" title="إرسال واتساب لـ ' + escapeHtml(t.name) + '" aria-label="إرسال واتساب لـ ' + escapeHtml(t.name) + '" style="width:28px;height:26px;display:inline-flex;align-items:center;justify-content:center;border-radius:7px;background:#e8f8ee;border:1px solid rgba(22,163,74,0.38);text-decoration:none;">' + waIconGreen + '</a>'
+          + '<button type="button" class="btn btn-danger-soft btn-sm remind-one-btn" data-name="' + escapeHtml(t.name) + '" style="width:auto;height:26px;padding:0 8px;font-size:11px;display:inline-flex;align-items:center;gap:3px;">🔔 تنبيه</button>'
           + '</div>';
       }
-      return '<div class="list-item ' + (sign.isRegion ? "region-row" : "") + '"><div class="list-main"><div class="title">'
+      const hasReason = t.reason && t.reason !== "-";
+      const subText = t.status === "absent"
+        ? (hasReason ? cleanReason(t.reason) : "")
+        : (t.location + (hasReason ? " • " + cleanReason(t.reason) : ""));
+      return '<div class="list-item ' + (sign.isRegion ? "region-row" : "") + '" style="padding:7px 10px;">'
+        + '<div class="list-main"><div class="title" style="font-size:13.5px;">'
         + escapeHtml(t.name) + formatSignTag(sign)
-        + (t.hasPush ? ' <span title="مفعل الإشعارات" style="font-size:11px;">🔔</span>' : '') + '</div>'
-        + '<div class="sub">' + escapeHtml(t.location) + (t.reason && t.reason !== "-" ? " • " + escapeHtml(cleanReason(t.reason)) : "") + '</div></div>'
-        + '<div class="list-side"><span class="badge ' + badgeCls + '">' + badgeLbl + '</span>' + sideActions + '</div></div>';
+        + (t.hasPush ? ' <span title="مفعل الإشعارات" style="font-size:10.5px;">🔔</span>' : '') + '</div>'
+        + (subText ? '<div class="sub">' + escapeHtml(subText) + '</div>' : '')
+        + '</div>'
+        + '<div class="list-side" style="gap:4px;"><span class="badge ' + badgeCls + '" style="padding:2px 7px;font-size:10.5px;">' + badgeLbl + '</span>' + sideActions + '</div></div>';
     }).join("");
 
     return '<div class="kpi-grid">'
@@ -1012,8 +1022,8 @@
       + '</div>'
       + (lateList.length > 0
         ? '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">'
-          + '<button type="button" id="remindAllLateBtn" class="btn btn-danger-soft btn-sm" style="width:100%;font-size:12px;">🔔 تنبيه الكل (' + lateList.length + ')</button>'
-          + '<a href="' + escapeHtml(groupWaUrl) + '" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="width:100%;font-size:12px;text-decoration:none;">💬 واتساب الجروب (' + lateList.length + ')</a>'
+          + '<button type="button" id="remindAllLateBtn" class="btn btn-danger-soft btn-sm" style="width:100%;min-height:36px;font-size:12px;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;">🔔 تنبيه الكل (' + lateList.length + ')</button>'
+          + '<a href="' + escapeHtml(groupWaUrl) + '" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="width:100%;min-height:36px;font-size:12px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;">' + waIconWhite + '<span>واتساب الجروب (' + lateList.length + ')</span></a>'
           + '</div>'
         : '')
       + '<div class="filter-row">'
