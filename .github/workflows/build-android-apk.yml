@@ -145,6 +145,7 @@ jobs:
           import android.os.Bundle;
           import android.view.View;
           import android.view.Window;
+          import android.webkit.JavascriptInterface;
           import androidx.core.graphics.Insets;
           import androidx.core.view.ViewCompat;
           import androidx.core.view.WindowCompat;
@@ -157,6 +158,32 @@ jobs:
           public class MainActivity extends BridgeActivity {
               private static final String ONESIGNAL_APP_ID = "cb2947ae-bc69-4500-9288-1cf7b367d279";
 
+              public class NativePushBridge {
+                  @JavascriptInterface
+                  public boolean isNativeApk() {
+                      return true;
+                  }
+
+                  @JavascriptInterface
+                  public String getOneSignalPushId() {
+                      try {
+                          String id = OneSignal.getUser().getPushSubscription().getId();
+                          return id != null ? id : "";
+                      } catch (Exception e) {
+                          return "";
+                      }
+                  }
+
+                  @JavascriptInterface
+                  public void requestNotificationPermission() {
+                      runOnUiThread(() -> {
+                          try {
+                              OneSignal.getNotifications().requestPermission(true, Continue.none());
+                          } catch (Exception e) {}
+                      });
+                  }
+              }
+
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
@@ -164,6 +191,11 @@ jobs:
                   // Native OneSignal + Firebase FCM initialization (works even when APK is closed)
                   OneSignal.initWithContext(this, ONESIGNAL_APP_ID);
                   OneSignal.getNotifications().requestPermission(false, Continue.none());
+
+                  // Attach lightweight bridge so app.js syncs native push_id to the signed-in user
+                  if (this.bridge != null && this.bridge.getWebView() != null) {
+                      this.bridge.getWebView().addJavascriptInterface(new NativePushBridge(), "BeheiraNative");
+                  }
 
                   Window window = getWindow();
                   int brandGreen = Color.parseColor("#007F3E");

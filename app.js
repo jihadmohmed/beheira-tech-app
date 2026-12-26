@@ -539,7 +539,51 @@
     return false;
   }
 
+  async function syncNativeApkPushId(showFeedback) {
+    if (!window.BeheiraNative || typeof window.BeheiraNative.getOneSignalPushId !== "function") {
+      return false;
+    }
+    for (let i = 0; i < 10; i++) {
+      let nativeId = "";
+      try { nativeId = (window.BeheiraNative.getOneSignalPushId() || "").trim(); } catch (e) {}
+      if (nativeId) {
+        state.oneSignalSubId = nativeId;
+        if (state.session && state.session.token && !state.demoMode) {
+          const syncKey = (state.session.user ? state.session.user.name : "") + "|" + nativeId;
+          const prevKey = localStorage.getItem("beheira_native_push_synced") || "";
+          if (showFeedback || prevKey !== syncKey) {
+            try {
+              const r = await apiPost({ action: "registerPush", token: state.session.token, playerId: nativeId });
+              if (r && r.ok) {
+                localStorage.setItem("beheira_native_push_synced", syncKey);
+                if (showFeedback) showToast("تم ربط إشعارات التطبيق بحسابك بنجاح ✅", "ok");
+              } else if (showFeedback) {
+                showToast((r && r.error) || "تعذر ربط إشعارات التطبيق.", "error");
+              }
+            } catch (err) {
+              if (showFeedback) showToast(err.message, "error");
+            }
+          }
+        } else if (showFeedback) {
+          showToast("إشعارات التطبيق مفعّلة على جهازك بنجاح ✅", "ok");
+        }
+        render();
+        return true;
+      }
+      await new Promise(function (res) { setTimeout(res, 700); });
+    }
+    if (showFeedback) {
+      showToast("اسمح بالإشعارات في رسالة أندرويد ثم أعد المحاولة خلال لحظات.", "error");
+    }
+    return false;
+  }
+
   async function enablePushNotifications() {
+    if (window.BeheiraNative && typeof window.BeheiraNative.requestNotificationPermission === "function") {
+      try { window.BeheiraNative.requestNotificationPermission(); } catch (e) {}
+      await syncNativeApkPushId(true);
+      return;
+    }
     if (!("Notification" in window)) {
       showToast("المتصفح الحالي لا يدعم إشعارات Push.", "error");
       return;
@@ -602,6 +646,7 @@
       showToast("أهلاً بك يا " + res.user.name, "ok");
       render();
       loadCurrentData();
+      syncNativeApkPushId(false);
     } catch (err) {
       showToast(err.message, "error");
       btn.disabled = false;
@@ -2315,6 +2360,7 @@
     }
 
     if (state.oneSignalAppId || DEFAULT_ONESIGNAL_APP_ID) loadOneSignalSdk();
+    syncNativeApkPushId(false);
 
     if (state.session) {
       state.demoMode = !!state.session.demo;
