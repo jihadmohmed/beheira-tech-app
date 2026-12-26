@@ -645,12 +645,42 @@
       $("topbarSubtitle").textContent = "البريد المصري — جميع الفروع";
       $("demoBar").classList.add("hidden");
       $("bottomNav").style.display = "none";
-      $("mainContent").innerHTML = viewCiscoDirectory();
+      const backBtn = $("logoutBtn");
+      if (backBtn) {
+        backBtn.textContent = "رجوع →";
+        backBtn.title = "العودة للشاشة الرئيسية وتسجيل الدخول";
+        backBtn.setAttribute("aria-label", "العودة للشاشة الرئيسية");
+        backBtn.style.width = "auto";
+        backBtn.style.padding = "0 12px";
+        backBtn.style.fontSize = "12.5px";
+        backBtn.style.fontWeight = "800";
+        backBtn.style.whiteSpace = "nowrap";
+      }
+      const backStrip = '<div style="margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--brand-soft);border:1px solid rgba(0,127,62,0.2);border-radius:12px;padding:8px 12px;">'
+        + '<span style="font-size:12px;font-weight:700;color:var(--brand-dark);">تصفح دليل السيسكو لجميع الفروع</span>'
+        + '<button type="button" id="ciscoGuestBackBtn" class="btn btn-primary btn-sm" style="width:auto;padding:6px 12px;font-size:12px;white-space:nowrap;">← الرئيسية / الدخول</button>'
+        + '</div>';
+      $("mainContent").innerHTML = backStrip + viewCiscoDirectory();
       if (!state.ciscoRows && !state.ciscoLoading) loadCiscoDirectory(false);
       bindViewEvents();
+      const guestBack = $("ciscoGuestBackBtn");
+      if (guestBack) {
+        guestBack.addEventListener("click", exitGuestCiscoMode);
+      }
       return;
     }
 
+    const outBtn = $("logoutBtn");
+    if (outBtn) {
+      outBtn.textContent = "⎋";
+      outBtn.title = "تسجيل الخروج";
+      outBtn.setAttribute("aria-label", "خروج");
+      outBtn.style.width = "";
+      outBtn.style.padding = "";
+      outBtn.style.fontSize = "";
+      outBtn.style.fontWeight = "";
+      outBtn.style.whiteSpace = "";
+    }
     $("bottomNav").style.display = "";
 
     if (!state.session) {
@@ -2080,18 +2110,45 @@
     showToast("تم تصدير ملف CSV بنجاح ✅", "ok");
   }
 
+  function exitGuestCiscoMode() {
+    if (window.location.hash === "#cisco") {
+      history.back();
+      return;
+    }
+    state.ciscoGuestMode = false;
+    render();
+  }
+
   // ---------- Global Wiring ----------
   function init() {
     $("loginForm").addEventListener("submit", handleLogin);
     if ($("openGuestCiscoBtn")) {
       $("openGuestCiscoBtn").addEventListener("click", function () {
         state.ciscoGuestMode = true;
+        if (window.location.hash !== "#cisco") {
+          history.pushState({ view: "ciscoGuest" }, "", "#cisco");
+        }
         render();
       });
     }
+    window.addEventListener("popstate", function () {
+      if (!state.session && state.ciscoGuestMode && window.location.hash !== "#cisco") {
+        state.ciscoGuestMode = false;
+        render();
+      } else if (!state.session && !state.ciscoGuestMode && window.location.hash === "#cisco") {
+        state.ciscoGuestMode = true;
+        render();
+      }
+    });
     if ($("demoTechBtn")) $("demoTechBtn").addEventListener("click", function () { enterDemo("tech"); });
     if ($("demoManagerBtn")) $("demoManagerBtn").addEventListener("click", function () { enterDemo("manager"); });
-    $("logoutBtn").addEventListener("click", logout);
+    $("logoutBtn").addEventListener("click", function () {
+      if (!state.session && state.ciscoGuestMode) {
+        exitGuestCiscoMode();
+      } else {
+        logout();
+      }
+    });
     $("refreshBtn").addEventListener("click", async function () {
       const btn = $("refreshBtn");
       btn.disabled = true;
