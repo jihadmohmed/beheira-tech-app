@@ -485,40 +485,57 @@
               notifyButton: { enable: false }
             });
             oneSignalReady = true;
+            state.oneSignalError = "";
             if (OneSignal.User && OneSignal.User.PushSubscription) {
-              OneSignal.User.PushSubscription.addEventListener("change", function (ev) {
+              const sub = OneSignal.User.PushSubscription;
+              state.oneSignalSubId = sub.id || "";
+              if ("Notification" in window && Notification.permission === "granted" && !sub.optedIn) {
+                try { await sub.optIn(); } catch (optErr) {}
+                state.oneSignalSubId = sub.id || state.oneSignalSubId;
+              }
+              sub.addEventListener("change", function (ev) {
                 const newId = ev && ev.current && ev.current.id ? ev.current.id : "";
+                state.oneSignalSubId = newId;
                 if (newId && !state.demoMode && state.session) {
                   apiPost({ action: "registerPush", token: state.session.token, playerId: newId }).catch(function () {});
                 }
+                render();
               });
+              render();
             }
-          } catch (e) {}
+          } catch (e) {
+            state.oneSignalError = e && e.message ? e.message : "تعذر تهيئة OneSignal";
+            console.error("OneSignal init error:", e);
+          }
           resolve();
         });
       };
-      s.onerror = function () { resolve(); };
+      s.onerror = function () {
+        state.oneSignalError = "تعذر تحميل ملف OneSignal";
+        resolve();
+      };
       document.head.appendChild(s);
     });
     return loadOneSignalSdk._promise;
   }
 
   async function savePushIdWithRetry(OneSignal) {
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 8; i++) {
       const subId = OneSignal.User && OneSignal.User.PushSubscription ? OneSignal.User.PushSubscription.id : "";
       if (subId) {
+        state.oneSignalSubId = subId;
         if (!state.demoMode && state.session) {
           const r = await apiPost({ action: "registerPush", token: state.session.token, playerId: subId });
           if (r.ok) showToast(r.message, "ok");
           else showToast(r.error || "تعذر حفظ معرّف الإشعارات.", "error");
         } else {
-          showToast("تم تفعيل OneSignal بنجاح (معرّف مسجل).", "ok");
+          showToast("تم ربط الجهاز بالإشعارات بنجاح ✅", "ok");
         }
         return true;
       }
-      await new Promise(function (res) { setTimeout(res, 700); });
+      await new Promise(function (res) { setTimeout(res, 750); });
     }
-    showToast("تم تفعيل إذن الإشعارات — انتظر لحظة وسيُحفظ الجهاز تلقائياً.", "ok");
+    showToast("تم منح إذن المتصفح — اضغط الزر مرة أخرى أو أعد فتح الصفحة لإتمام ربط OneSignal.", "error");
     return false;
   }
 
@@ -533,7 +550,12 @@
       if (window.OneSignalDeferred) {
         window.OneSignalDeferred.push(async function (OneSignal) {
           try {
-            await OneSignal.Notifications.requestPermission();
+            if (Notification.permission !== "granted") {
+              await OneSignal.Notifications.requestPermission();
+            }
+            if (OneSignal.User && OneSignal.User.PushSubscription) {
+              try { await OneSignal.User.PushSubscription.optIn(); } catch (optErr) {}
+            }
             await savePushIdWithRetry(OneSignal);
           } catch (e) {
             showToast("تعذر تفعيل OneSignal: " + e.message, "error");
@@ -1342,11 +1364,12 @@
       + '<a href="download.html" style="color:var(--brand);text-decoration:none;font-weight:700;">📲 رابط وباركود التطبيق</a>'
       + '</div>'
       + (function () {
-          const perm = getNotificationPermissionState();
-          if (perm === "granted") {
-            return '<div style="font-size:11.5px;font-weight:700;color:var(--brand-dark);background:var(--brand-soft);border-radius:9px;padding:6px 10px;text-align:center;">🔔 إشعارات التحديثات والأخبار مفعّلة على هذا الجهاز ✅</div>';
+          if (state.oneSignalSubId) {
+            return '<div style="font-size:11.5px;font-weight:700;color:var(--brand-dark);background:var(--brand-soft);border-radius:9px;padding:6px 10px;text-align:center;">🔔 إشعارات التحديثات والأخبار مربوطة ومفعّلة على هذا الجهاز ✅</div>';
           }
-          return '<button type="button" id="ciscoEnablePushBtn" class="btn btn-soft btn-sm" style="width:100%;font-size:12px;padding:7px 10px;border:1px solid rgba(0,127,62,0.25);">🔔 تفعيل إشعارات الأخبار وتحديثات الدليل</button>';
+          return '<button type="button" id="ciscoEnablePushBtn" class="btn btn-soft btn-sm" style="width:100%;font-size:12px;padding:7px 10px;border:1px solid rgba(0,127,62,0.25);">🔔 '
+            + (getNotificationPermissionState() === "granted" ? 'إتمام ربط الإشعارات على هذا الجهاز' : 'تفعيل إشعارات الأخبار وتحديثات الدليل')
+            + '</button>';
         })()
       + '</div>'
       + '<div class="filter-row">'
