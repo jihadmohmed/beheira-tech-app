@@ -63,6 +63,8 @@
     reportStatus: "all", // all | recorded | absent
     reportScope: "all", // all | region | external
     reportSort: "region", // region | time | alpha | location | signOffice
+    planSort: "desc", // desc | asc | alpha
+    revealedPins: new Set(),
     expandedPlan: null,
     // دليل السيسكو (أوفلاين بعد أول تحميل)
     ciscoRows: null,
@@ -1216,26 +1218,45 @@
       const rowCls = m.isRegion ? "list-item region-row" : "list-item";
       const tag = formatSignTag({ signOffice: m.signOffice, isRegion: m.isRegion });
       if (m.isAbsent) {
-        return '<div class="' + rowCls + '"><div class="list-main"><div class="title" style="color:var(--danger);">' + escapeHtml(m.name) + tag + '</div>'
-          + '<div class="sub">لم يتم التسجيل — ' + escapeHtml(m.day) + '</div></div>'
-          + '<div class="list-side"><span class="badge badge-absent">لم يسجل</span><span class="time-txt">' + escapeHtml(m.date) + '</span></div></div>';
+        return '<div class="' + rowCls + '" style="padding:7px 10px;"><div class="list-main"><div class="title" style="color:var(--danger);font-size:13.5px;">' + escapeHtml(m.name) + tag + '</div>'
+          + '<div class="sub">' + escapeHtml(m.day) + '</div></div>'
+          + '<div class="list-side"><span class="badge badge-absent" style="padding:2px 7px;font-size:10.5px;">لم يسجل</span><span class="time-txt">' + escapeHtml(m.date) + '</span></div></div>';
       }
-      return '<div class="' + rowCls + '"><div class="list-main"><div class="title">' + escapeHtml(m.name) + tag + '</div>'
+      return '<div class="' + rowCls + '" style="padding:7px 10px;"><div class="list-main"><div class="title" style="font-size:13.5px;">' + escapeHtml(m.name) + tag + '</div>'
         + '<div class="sub">' + escapeHtml(m.location) + (m.reason && m.reason !== "-" ? " • " + escapeHtml(m.reason) : "") + '</div></div>'
-        + '<div class="list-side"><span class="badge ' + (m.isLeave ? "badge-leave" : "badge-ok") + '">' + (m.isLeave ? "إجازة" : "عمل") + '</span><span class="time-txt">' + escapeHtml(m.date) + ' ' + escapeHtml(m.time) + '</span></div></div>';
+        + '<div class="list-side"><span class="badge ' + (m.isLeave ? "badge-leave" : "badge-ok") + '" style="padding:2px 7px;font-size:10.5px;">' + (m.isLeave ? "إجازة" : "عمل") + '</span><span class="time-txt">' + escapeHtml(m.date) + ' ' + escapeHtml(m.time) + '</span></div></div>';
     }).join("");
 
-    return '<div class="card">'
-      + '<h2 class="card-title">تصفية وتصدير التقارير</h2>'
-      + '<div class="date-grid">'
-      + '<div class="field" style="margin:0;"><label for="reportFrom">من تاريخ</label><input id="reportFrom" type="date" class="input" value="' + escapeHtml(state.reportFrom) + '" /></div>'
-      + '<div class="field" style="margin:0;"><label for="reportTo">إلى تاريخ</label><input id="reportTo" type="date" class="input" value="' + escapeHtml(state.reportTo) + '" /></div>'
+    const todayStr = todayYmd();
+    const isTodayPreset = state.reportFrom === todayStr && state.reportTo === todayStr;
+
+    const filterBars = allEntries.length > 0
+      ? '<div class="filter-row" style="margin-bottom:5px;gap:5px;">'
+        + '<button type="button" class="pill ' + (state.reportScope === "all" ? "active" : "") + '" data-rscope="all" style="padding:4px 9px;font-size:11.5px;">الكل (' + empFiltered.length + ')</button>'
+        + '<button type="button" class="pill ' + (state.reportScope === "region" ? "active" : "") + '" data-rscope="region" style="padding:4px 9px;font-size:11.5px;">★ المنطقة (' + regionCount + ')</button>'
+        + '<button type="button" class="pill ' + (state.reportScope === "external" ? "active" : "") + '" data-rscope="external" style="padding:4px 9px;font-size:11.5px;">خارجية (' + extCount + ')</button>'
+        + '<button type="button" class="pill ' + (state.reportStatus === "recorded" ? "active" : "") + '" data-rfilter="recorded" style="padding:4px 9px;font-size:11.5px;">مسجل (' + recCount + ')</button>'
+        + '<button type="button" class="pill ' + (state.reportStatus === "absent" ? "active" : "") + '" data-rfilter="absent" style="padding:4px 9px;font-size:11.5px;">لم يسجل (' + absCount + ')</button>'
+        + '</div>'
+      : '';
+
+    return '<div class="card" style="padding:10px 12px;margin-bottom:8px;">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">'
+      + '<h2 class="card-title" style="margin:0;font-size:14px;">تصفية التقارير</h2>'
+      + '<div style="display:flex;gap:4px;">'
+      + '<button type="button" class="pill ' + (isTodayPreset ? "active" : "") + '" data-rpreset="today" style="padding:3px 9px;font-size:11px;">اليوم</button>'
+      + '<button type="button" class="pill" data-rpreset="week" style="padding:3px 9px;font-size:11px;">الأسبوع</button>'
+      + '<button type="button" class="pill" data-rpreset="month" style="padding:3px 9px;font-size:11px;">الشهر</button>'
+      + '</div></div>'
+      + '<div class="date-grid" style="gap:7px;margin-bottom:7px;">'
+      + '<div class="field" style="margin:0;"><label for="reportFrom" style="font-size:11px;margin-bottom:2px;">من تاريخ</label><input id="reportFrom" type="date" class="input" style="padding:6px 8px;font-size:12.5px;" value="' + escapeHtml(state.reportFrom) + '" /></div>'
+      + '<div class="field" style="margin:0;"><label for="reportTo" style="font-size:11px;margin-bottom:2px;">إلى تاريخ</label><input id="reportTo" type="date" class="input" style="padding:6px 8px;font-size:12.5px;" value="' + escapeHtml(state.reportTo) + '" /></div>'
       + '</div>'
-      + '<div class="date-grid" style="margin-bottom:10px;">'
-      + '<div class="field" style="margin:0;"><label for="reportEmp">الموظف (' + names.length + ')</label><select id="reportEmp" class="select"><option value="all">الكل (' + names.length + ')</option>'
+      + '<div class="date-grid" style="gap:7px;margin-bottom:8px;">'
+      + '<div class="field" style="margin:0;"><label for="reportEmp" style="font-size:11px;margin-bottom:2px;">الموظف (' + names.length + ')</label><select id="reportEmp" class="select" style="padding:6px 8px;font-size:12.5px;"><option value="all">الكل (' + names.length + ')</option>'
       + names.map(function (n) { return '<option value="' + escapeHtml(n) + '" ' + (state.reportEmp === n ? "selected" : "") + '>' + escapeHtml(n) + '</option>'; }).join("")
       + '</select></div>'
-      + '<div class="field" style="margin:0;"><label for="reportSort">الترتيب حسب</label><select id="reportSort" class="select">'
+      + '<div class="field" style="margin:0;"><label for="reportSort" style="font-size:11px;margin-bottom:2px;">الترتيب حسب</label><select id="reportSort" class="select" style="padding:6px 8px;font-size:12.5px;">'
       + '<option value="region" ' + (state.reportSort === "region" ? "selected" : "") + '>★ المنطقة أولاً</option>'
       + '<option value="time" ' + (state.reportSort === "time" ? "selected" : "") + '>وقت التسجيل</option>'
       + '<option value="alpha" ' + (state.reportSort === "alpha" ? "selected" : "") + '>أبجدي (الاسم)</option>'
@@ -1243,22 +1264,13 @@
       + '<option value="signOffice" ' + (state.reportSort === "signOffice" ? "selected" : "") + '>مقر التوقيع</option>'
       + '</select></div>'
       + '</div>'
-      + '<div style="display:flex;gap:8px;">'
-      + '<button type="button" id="applyReportFilter" class="btn btn-primary" style="flex:1;width:auto;">عرض النتائج</button>'
-      + '<button type="button" id="exportCsvBtn" class="btn btn-soft" style="width:auto;">تصدير CSV</button>'
+      + '<div style="display:flex;gap:7px;">'
+      + '<button type="button" id="applyReportFilter" class="btn btn-primary btn-sm" style="flex:1;min-height:36px;font-size:13px;">عرض النتائج</button>'
+      + '<button type="button" id="exportCsvBtn" class="btn btn-soft btn-sm" style="width:auto;min-height:36px;padding:0 14px;font-size:12.5px;">تصدير CSV</button>'
       + '</div></div>'
-      + '<div class="filter-row" style="margin-bottom:6px;">'
-      + '<button type="button" class="pill ' + (state.reportScope === "all" ? "active" : "") + '" data-rscope="all">الكل (' + empFiltered.length + ')</button>'
-      + '<button type="button" class="pill ' + (state.reportScope === "region" ? "active" : "") + '" data-rscope="region">★ المنطقة (' + regionCount + ')</button>'
-      + '<button type="button" class="pill ' + (state.reportScope === "external" ? "active" : "") + '" data-rscope="external">فروع خارجية (' + extCount + ')</button>'
-      + '</div>'
-      + '<div class="filter-row">'
-      + '<button type="button" class="pill ' + (state.reportStatus === "all" ? "active" : "") + '" data-rfilter="all">الكل (' + scopeFiltered.length + ')</button>'
-      + '<button type="button" class="pill ' + (state.reportStatus === "recorded" ? "active" : "") + '" data-rfilter="recorded">مسجل (' + recCount + ')</button>'
-      + '<button type="button" class="pill ' + (state.reportStatus === "absent" ? "active" : "") + '" data-rfilter="absent">لم يسجل (' + absCount + ')</button>'
-      + '</div>'
-      + '<div class="card"><h2 class="card-title">النتائج (' + filtered.length + ' سجل)</h2>'
-      + (rows || '<div class="empty-state">لا توجد نتائج في الفترة المحددة</div>') + '</div>';
+      + filterBars
+      + '<div class="card" style="padding:10px 12px;"><h2 class="card-title" style="font-size:13.5px;margin-bottom:6px;">النتائج (' + filtered.length + ' سجل)</h2>'
+      + (rows || '<div class="empty-state" style="padding:18px 8px;">لا توجد نتائج في الفترة المحددة</div>') + '</div>';
   }
 
   function viewAdminTeam() {
@@ -1273,40 +1285,49 @@
     const filtered = q ? list.filter(function (u) { return u.name.includes(q) || (u.email || "").includes(q) || (u.phone || "").includes(q); }) : list;
 
     const activeTechs = list.filter(function (u) { return u.role !== "manager" && u.active; }).length;
+    const revealed = state.revealedPins || new Set();
+
     const cards = filtered.map(function (u) {
       const isMgr = u.role === "manager";
       const sign = getUserSignInfo(u.name);
+      const isPinShown = revealed.has(u.name);
       const statusBadge = isMgr
-        ? '<span class="badge badge-warn">مدير</span>'
-        : (u.active ? '<span class="badge badge-ok">نشط</span>' : '<span class="badge badge-absent">موقوف</span>');
+        ? '<span class="badge badge-warn" style="padding:2px 7px;font-size:10.5px;">مدير</span>'
+        : (u.active ? '<span class="badge badge-ok" style="padding:2px 7px;font-size:10.5px;">نشط</span>' : '<span class="badge badge-absent" style="padding:2px 7px;font-size:10.5px;">موقوف</span>');
       const officeCount = (u.offices || []).length;
+      const pinDisplay = isPinShown ? escapeHtml(u.pin || "****") : "••••";
       const meta = isMgr
         ? 'حساب إدارة ومتابعة'
-        : ('مقر التوقيع: ' + escapeHtml(sign.signOffice) + ' • المكاتب: ' + officeCount + ' • PIN: ' + escapeHtml(u.pin || "****") + (u.hasPush ? ' • 🔔 مفعل' : ''));
+        : (escapeHtml(sign.signOffice) + ' • ' + officeCount + ' مكتب • '
+          + '<button type="button" class="team-pin-eye" data-name="' + escapeHtml(u.name) + '" title="' + (isPinShown ? "إخفاء الرمز" : "إظهار الرمز") + '" style="background:none;border:none;padding:0;font-size:11.5px;color:var(--text-muted);cursor:pointer;font-weight:700;">'
+          + 'PIN: <span dir="ltr" style="letter-spacing:0.5px;">' + pinDisplay + '</span> ' + (isPinShown ? "🙈" : "👁") + '</button>'
+          + (u.hasPush ? ' • 🔔' : ''));
       const actions = isMgr
-        ? '<div class="member-actions"><button type="button" class="btn btn-outline btn-sm team-reset-btn" data-name="' + escapeHtml(u.name) + '">🔑 Reset PIN</button></div>'
-        : '<div class="member-actions">'
-          + '<button type="button" class="btn btn-soft btn-sm team-sign-btn" data-name="' + escapeHtml(u.name) + '">' + (sign.isRegion ? '★ المنطقة' : '📍 مقر التوقيع') + '</button>'
-          + '<button type="button" class="btn btn-soft btn-sm team-offices-btn" data-name="' + escapeHtml(u.name) + '">🏢 المكاتب (' + officeCount + ')</button>'
-          + '<button type="button" class="btn btn-outline btn-sm team-reset-btn" data-name="' + escapeHtml(u.name) + '">🔑 Reset PIN</button>'
-          + '<button type="button" class="btn btn-outline btn-sm team-toggle-btn" data-name="' + escapeHtml(u.name) + '" data-active="' + (u.active ? "0" : "1") + '">' + (u.active ? "⏸ إيقاف" : "▶ تفعيل") + '</button>'
-          + '<button type="button" class="btn btn-danger-soft btn-sm team-delete-btn" data-name="' + escapeHtml(u.name) + '">🗑 حذف</button>'
+        ? '<div style="display:flex;gap:5px;margin-top:7px;">'
+          + '<button type="button" class="btn btn-outline btn-sm team-reset-btn" data-name="' + escapeHtml(u.name) + '" style="width:auto;height:28px;padding:0 10px;font-size:11.5px;">🔑 تغيير PIN</button>'
+          + '</div>'
+        : '<div style="display:flex;align-items:center;gap:4px;margin-top:7px;flex-wrap:nowrap;">'
+          + '<button type="button" class="btn btn-soft btn-sm team-sign-btn" data-name="' + escapeHtml(u.name) + '" style="flex:1;height:28px;padding:0 6px;font-size:11px;white-space:nowrap;">' + (sign.isRegion ? '★ المنطقة' : '📍 التوقيع') + '</button>'
+          + '<button type="button" class="btn btn-soft btn-sm team-offices-btn" data-name="' + escapeHtml(u.name) + '" style="flex:1;height:28px;padding:0 6px;font-size:11px;white-space:nowrap;">🏢 المكاتب (' + officeCount + ')</button>'
+          + '<button type="button" class="btn btn-outline btn-sm team-reset-btn" data-name="' + escapeHtml(u.name) + '" style="width:auto;height:28px;padding:0 8px;font-size:11px;white-space:nowrap;" title="تغيير رمز الدخول">🔑 PIN</button>'
+          + '<button type="button" class="btn btn-outline btn-sm team-toggle-btn" data-name="' + escapeHtml(u.name) + '" data-active="' + (u.active ? "0" : "1") + '" style="width:30px;height:28px;padding:0;font-size:12px;" title="' + (u.active ? "إيقاف الحساب" : "تفعيل الحساب") + '" aria-label="' + (u.active ? "إيقاف" : "تفعيل") + '">' + (u.active ? "⏸" : "▶") + '</button>'
+          + '<button type="button" class="btn btn-danger-soft btn-sm team-delete-btn" data-name="' + escapeHtml(u.name) + '" style="width:30px;height:28px;padding:0;font-size:12px;" title="حذف الموظف" aria-label="حذف">🗑</button>'
           + '</div>';
-      return '<div class="card ' + (sign.isRegion && !isMgr ? "region-card" : "") + '">'
-        + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">'
-        + '<div><strong style="font-size:14.5px;">' + escapeHtml(u.name) + (!isMgr ? formatSignTag(sign) : '') + '</strong><div class="member-meta">' + meta + '</div></div>'
+      return '<div class="card ' + (sign.isRegion && !isMgr ? "region-card" : "") + '" style="padding:9px 11px;margin-bottom:7px;">'
+        + '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">'
+        + '<div style="min-width:0;"><strong style="font-size:13.5px;">' + escapeHtml(u.name) + (!isMgr ? formatSignTag(sign) : '') + '</strong><div class="member-meta" style="font-size:11.5px;margin-top:2px;">' + meta + '</div></div>'
         + statusBadge
         + '</div>'
         + actions
         + '</div>';
     }).join("");
 
-    return '<div class="card" style="background:var(--brand-soft);border-color:rgba(0,127,62,0.18);">'
+    return '<div class="card" style="background:var(--brand-soft);border-color:rgba(0,127,62,0.18);padding:9px 11px;margin-bottom:7px;">'
       + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">'
-      + '<div><strong style="color:var(--brand-dark);font-size:14px;">إدارة الفريق والمكاتب</strong><div style="font-size:12px;color:var(--text-muted);">الفنيون النشطون: ' + activeTechs + ' • إجمالي الحسابات: ' + list.length + '</div></div>'
-      + '<button type="button" id="openAddUserBtn" class="btn btn-primary btn-sm">+ إضافة موظف</button>'
+      + '<div><strong style="color:var(--brand-dark);font-size:13.5px;">إدارة الفريق والمكاتب</strong><div style="font-size:11.5px;color:var(--text-muted);">النشطون: ' + activeTechs + ' • الإجمالي: ' + list.length + '</div></div>'
+      + '<button type="button" id="openAddUserBtn" class="btn btn-primary btn-sm" style="width:auto;min-height:32px;padding:0 12px;font-size:12px;">+ إضافة موظف</button>'
       + '</div></div>'
-      + '<div class="field"><input id="teamSearchInput" class="input" type="search" placeholder="ابحث بالاسم..." value="' + escapeHtml(state.teamSearch) + '" /></div>'
+      + '<div class="field" style="margin-bottom:7px;"><input id="teamSearchInput" class="input" type="search" style="padding:7px 10px;font-size:13px;" placeholder="ابحث بالاسم أو الرقم..." value="' + escapeHtml(state.teamSearch) + '" /></div>'
       + (cards || '<div class="card empty-state">لا يوجد موظفون مطابقون للبحث</div>');
   }
 
@@ -1314,8 +1335,32 @@
     const d = state.adminDash;
     if (!d) return '<div class="card empty-state">جاري التحميل...</div>';
 
-    return '<div class="card" style="background:var(--brand-soft);border-color:rgba(0,99,65,0.16);"><strong style="color:var(--brand-dark);font-size:13.5px;">نسب إنجاز خطة الزيارات — ' + escapeHtml(d.monthLabel) + '</strong><div style="font-size:12px;color:var(--text-muted);">اضغط على أي اسم لعرض المكاتب المزارة والمتبقية</div></div>'
-      + d.planSummary.map(function (p) {
+    const items = (d.planSummary || []).slice();
+    const totalVisited = items.reduce(function (s, p) { return s + (p.visitedCount || 0); }, 0);
+    const totalTarget = items.reduce(function (s, p) { return s + (p.target || 0); }, 0);
+    const totalRate = totalTarget > 0 ? Math.round((totalVisited / totalTarget) * 100) : 0;
+
+    const sortMode = state.planSort || "desc";
+    items.sort(function (a, b) {
+      if (sortMode === "asc") return (a.rate - b.rate) || String(a.name).localeCompare(String(b.name), "ar");
+      if (sortMode === "alpha") return String(a.name).localeCompare(String(b.name), "ar");
+      return (b.rate - a.rate) || String(a.name).localeCompare(String(b.name), "ar");
+    });
+
+    return '<div class="card" style="background:var(--brand-soft);border-color:rgba(0,127,62,0.2);padding:10px 12px;margin-bottom:8px;">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">'
+      + '<strong style="color:var(--brand-dark);font-size:13.5px;">خطة الزيارات — ' + escapeHtml(d.monthLabel) + '</strong>'
+      + '<span class="badge ' + (totalRate < 50 ? "badge-absent" : (totalRate < 85 ? "badge-warn" : "badge-ok")) + '" dir="ltr">' + totalRate + '% (' + totalVisited + '/' + totalTarget + ')</span>'
+      + '</div>'
+      + '<div class="progress-track" style="margin:6px 0 4px;"><div class="progress-fill ' + (totalRate < 50 ? "low" : (totalRate < 85 ? "mid" : "")) + '" style="width:' + totalRate + '%;"></div></div>'
+      + '<div style="font-size:11px;color:var(--text-muted);">إجمالي إنجاز الفريق: <strong>' + totalVisited + '</strong> من <strong>' + totalTarget + '</strong> مكتب • اضغط على أي اسم للتفاصيل</div>'
+      + '</div>'
+      + '<div class="filter-row" style="margin-bottom:7px;gap:5px;">'
+      + '<button type="button" class="pill ' + (sortMode === "desc" ? "active" : "") + '" data-plansort="desc" style="padding:4px 10px;font-size:11.5px;">الأعلى %</button>'
+      + '<button type="button" class="pill ' + (sortMode === "asc" ? "active" : "") + '" data-plansort="asc" style="padding:4px 10px;font-size:11.5px;">الأقل %</button>'
+      + '<button type="button" class="pill ' + (sortMode === "alpha" ? "active" : "") + '" data-plansort="alpha" style="padding:4px 10px;font-size:11.5px;">بالاسم</button>'
+      + '</div>'
+      + items.map(function (p) {
         const cls = p.rate < 50 ? "low" : (p.rate < 85 ? "mid" : "");
         const bcls = p.rate < 50 ? "badge-absent" : (p.rate < 85 ? "badge-warn" : "badge-ok");
         const expanded = state.expandedPlan === p.name;
@@ -1327,9 +1372,12 @@
             + '<div class="tag-list">' + (p.visited.length ? p.visited.map(function (o) { return '<span class="mini-tag done">✓ ' + escapeHtml(o) + '</span>'; }).join("") : '<span style="color:var(--text-faint);">لا يوجد</span>') + '</div>'
             + '</div>'
           : "";
-        return '<div class="card plan-card" data-plan-emp="' + escapeHtml(p.name) + '" style="cursor:pointer;">'
-          + '<div style="display:flex;justify-content:space-between;align-items:center;"><strong>' + escapeHtml(p.name) + '</strong><span class="badge ' + bcls + '">' + p.rate + '% (' + p.visitedCount + '/' + p.target + ')</span></div>'
-          + '<div class="progress-track"><div class="progress-fill ' + cls + '" style="width:' + p.rate + '%;"></div></div>'
+        return '<div class="card plan-card" data-plan-emp="' + escapeHtml(p.name) + '" style="cursor:pointer;padding:9px 11px;margin-bottom:7px;">'
+          + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">'
+          + '<strong style="font-size:13.5px;">' + escapeHtml(p.name) + '</strong>'
+          + '<span style="display:inline-flex;align-items:center;gap:5px;"><span class="badge ' + bcls + '" dir="ltr" style="padding:2px 7px;font-size:10.5px;">' + p.rate + '% (' + p.visitedCount + '/' + p.target + ')</span><span style="color:var(--text-faint);font-size:14px;line-height:1;">' + (expanded ? "⌄" : "‹") + '</span></span>'
+          + '</div>'
+          + '<div class="progress-track" style="margin-top:6px;"><div class="progress-fill ' + cls + '" style="width:' + p.rate + '%;"></div></div>'
           + details + '</div>';
       }).join("");
   }
@@ -1445,7 +1493,7 @@
         + '<a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="' + escapeHtml(mapsUrl) + '">📍 خريطة</a>'
         + '</div>'
         + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);">'
-        + '<a href="' + escapeHtml(waShareUrl) + '" target="_blank" rel="noopener" style="font-size:11.5px;font-weight:700;color:#007F3E;text-decoration:none;">📤 مشاركة واتساب</a>'
+        + '<a href="' + escapeHtml(waShareUrl) + '" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;color:#007F3E;text-decoration:none;"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" style="display:block;color:#16a34a;flex-shrink:0;"><path fill="currentColor" d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.46 0 .09 5.37.09 11.97c0 2.11.55 4.17 1.6 5.99L0 24l6.2-1.62a11.94 11.94 0 0 0 5.86 1.5h.01c6.6 0 11.97-5.37 11.97-11.97 0-3.2-1.25-6.2-3.52-8.43ZM12.06 21.85h-.01a9.9 9.9 0 0 1-5.05-1.39l-.36-.21-3.68.96.98-3.59-.23-.37a9.87 9.87 0 0 1-1.52-5.28c0-5.46 4.44-9.9 9.9-9.9 2.64 0 5.13 1.03 7 2.9a9.83 9.83 0 0 1 2.9 7c0 5.46-4.44 9.88-9.93 9.88Zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.62.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35Z"/></svg><span>مشاركة واتساب</span></a>'
         + '<button type="button" class="cisco-fix-btn" data-cisco-idx="' + idx + '" data-cisco-sector="' + escapeHtml(r[0] || "") + '" data-cisco-region="' + escapeHtml(r[1] || "") + '" data-cisco-name="' + escapeHtml(r[2] || "") + '" data-cisco-phone="' + escapeHtml(phone) + '" data-cisco-email="' + escapeHtml(email) + '" style="background:none;border:none;padding:0;font-size:11.5px;font-weight:700;color:var(--text-muted);cursor:pointer;">✏️ تصحيح بيانات</button>'
         + '</div></div>';
     }).join("");
@@ -1572,69 +1620,73 @@
   // ---------- Settings & Push Testing ----------
   function viewSettings() {
     const isManager = state.session && state.session.user && state.session.user.role === "manager";
+    const isNativeApk = !!(window.BeheiraNative && typeof window.BeheiraNative.getOneSignalPushId === "function");
     const perm = getNotificationPermissionState();
+    const isPushOn = perm === "granted" || isNativeApk;
     const permBadge = perm === "granted"
-      ? '<span class="badge badge-ok">مفعّلة على هذا الجهاز ✅</span>'
+      ? '<span class="badge badge-ok" style="padding:2px 7px;font-size:10.5px;">مفعّلة ✅</span>'
       : (perm === "denied"
-        ? '<span class="badge badge-absent">مرفوضة من المتصفح</span>'
+        ? '<span class="badge badge-absent" style="padding:2px 7px;font-size:10.5px;">مرفوضة</span>'
         : (perm === "unsupported"
-          ? '<span class="badge badge-warn">غير مدعومة بهذا المتصفح</span>'
-          : '<span class="badge badge-warn">لم تُفعّل بعد</span>'));
+          ? '<span class="badge badge-warn" style="padding:2px 7px;font-size:10.5px;">غير مدعومة</span>'
+          : '<span class="badge badge-warn" style="padding:2px 7px;font-size:10.5px;">غير مفعّلة</span>'));
 
-    const installBtn = deferredInstallPrompt
-      ? '<button type="button" id="installPwaBtn" class="btn btn-primary">📲 تثبيت التطبيق على الشاشة الرئيسية</button>'
+    const installBtn = (!isNativeApk && deferredInstallPrompt)
+      ? '<button type="button" id="installPwaBtn" class="btn btn-soft btn-sm" style="width:100%;min-height:34px;font-size:12px;">📲 تثبيت التطبيق على الشاشة</button>'
       : '';
 
     const changePinCard = (!state.demoMode)
-      ? '<div class="card"><h2 class="card-title">تغيير رمز الدخول (PIN)</h2>'
-        + '<div class="date-grid">'
-        + '<input id="oldPinInput" type="password" inputmode="numeric" class="input" placeholder="الرمز الحالي" />'
-        + '<input id="newPinInput" type="password" inputmode="numeric" class="input" placeholder="الرمز الجديد (4-6)" />'
-        + '</div><button type="button" id="changePinBtn" class="btn btn-outline">حفظ الرمز الجديد</button></div>'
+      ? '<div class="card" style="padding:10px 12px;margin-bottom:8px;"><h2 class="card-title" style="font-size:13.5px;margin-bottom:7px;">تغيير رمز الدخول (PIN)</h2>'
+        + '<div class="date-grid" style="gap:7px;margin-bottom:7px;">'
+        + '<input id="oldPinInput" type="password" inputmode="numeric" class="input" style="padding:6px 8px;font-size:12.5px;" placeholder="الرمز الحالي" />'
+        + '<input id="newPinInput" type="password" inputmode="numeric" class="input" style="padding:6px 8px;font-size:12.5px;" placeholder="الرمز الجديد (4-6)" />'
+        + '</div><button type="button" id="changePinBtn" class="btn btn-outline btn-sm" style="min-height:34px;font-size:12.5px;">حفظ الرمز الجديد</button></div>'
       : '';
 
     // إعدادات الـ API و OneSignal تظهر للمدير فقط (حماية ومنع العبث بالربط)
     const apiConfigCard = isManager
-      ? '<div class="card">'
-        + '<h2 class="card-title">ربط Google Sheet API و OneSignal <span class="badge badge-warn">مدير فقط</span></h2>'
-        + '<div class="field"><label for="cfgApiUrl">رابط Google Apps Script Web App (/exec)</label>'
-        + '<input id="cfgApiUrl" type="url" dir="ltr" class="input" placeholder="https://script.google.com/macros/s/.../exec" value="' + escapeHtml(state.apiUrl) + '" /></div>'
-        + '<div class="field"><label for="cfgOneSignal">OneSignal App ID (اختياري للإشعارات عن بُعد)</label>'
-        + '<input id="cfgOneSignal" type="text" dir="ltr" class="input" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" value="' + escapeHtml(state.oneSignalAppId) + '" /></div>'
-        + '<div style="display:flex;gap:8px;">'
-        + '<button type="button" id="saveSettingsBtn" class="btn btn-primary" style="flex:1;width:auto;">حفظ الإعدادات</button>'
-        + '<button type="button" id="testApiBtn" class="btn btn-outline" style="width:auto;">فحص الربط</button>'
+      ? '<div class="card" style="padding:10px 12px;margin-bottom:8px;">'
+        + '<h2 class="card-title" style="font-size:13.5px;margin-bottom:7px;">ربط Google Sheet API و OneSignal <span class="badge badge-warn" style="padding:2px 7px;font-size:10.5px;">مدير فقط</span></h2>'
+        + '<div class="field" style="margin-bottom:6px;"><label for="cfgApiUrl" style="font-size:11px;margin-bottom:2px;">رابط Google Apps Script Web App (/exec)</label>'
+        + '<input id="cfgApiUrl" type="url" dir="ltr" class="input" style="padding:6px 8px;font-size:12px;" placeholder="https://script.google.com/macros/s/.../exec" value="' + escapeHtml(state.apiUrl) + '" /></div>'
+        + '<div class="field" style="margin-bottom:7px;"><label for="cfgOneSignal" style="font-size:11px;margin-bottom:2px;">OneSignal App ID</label>'
+        + '<input id="cfgOneSignal" type="text" dir="ltr" class="input" style="padding:6px 8px;font-size:12px;" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" value="' + escapeHtml(state.oneSignalAppId) + '" /></div>'
+        + '<div style="display:flex;gap:7px;">'
+        + '<button type="button" id="saveSettingsBtn" class="btn btn-primary btn-sm" style="flex:1;min-height:34px;font-size:12.5px;">حفظ الإعدادات</button>'
+        + '<button type="button" id="testApiBtn" class="btn btn-outline btn-sm" style="width:auto;min-height:34px;padding:0 12px;font-size:12px;">فحص الربط</button>'
         + '</div></div>'
       : '';
 
     const broadcastCard = (isManager && !state.demoMode)
-      ? '<div class="card" style="border-top:3px solid var(--gold);">'
-        + '<h2 class="card-title">📣 إرسال إشعار فوري للجميع <span class="badge badge-ok">مدير فقط</span></h2>'
-        + '<div class="field"><label for="bcAudience">الفئة المستهدفة</label>'
-        + '<select id="bcAudience" class="select">'
-        + '<option value="all">الجميع (كل مستخدمي البوابة والدليل)</option>'
+      ? '<div class="card" style="border-top:3px solid var(--gold);padding:10px 12px;margin-bottom:8px;">'
+        + '<h2 class="card-title" style="font-size:13.5px;margin-bottom:7px;">📣 إرسال إشعار فوري للجميع <span class="badge badge-ok" style="padding:2px 7px;font-size:10.5px;">مدير فقط</span></h2>'
+        + '<div class="date-grid" style="gap:7px;margin-bottom:6px;">'
+        + '<div class="field" style="margin:0;"><label for="bcAudience" style="font-size:11px;margin-bottom:2px;">الفئة المستهدفة</label>'
+        + '<select id="bcAudience" class="select" style="padding:6px 8px;font-size:12px;">'
+        + '<option value="all">الجميع (كل المستخدمين)</option>'
         + '<option value="tech">فريق الدعم الفني فقط</option>'
-        + '<option value="absent">غير المسجلين اليوم فقط</option>'
+        + '<option value="absent">غير المسجلين اليوم</option>'
         + '</select></div>'
-        + '<div class="field"><label for="bcTitle">عنوان الإشعار</label>'
-        + '<input id="bcTitle" type="text" class="input" placeholder="مثال: تنبيه هام من بوابة البريد" /></div>'
-        + '<div class="field"><label for="bcBody">نص الرسالة</label>'
-        + '<textarea id="bcBody" class="textarea" rows="2" placeholder="اكتب رسالة الإشعار هنا..."></textarea></div>'
-        + '<div class="field"><label for="bcImage">رابط صورة كبيرة (اختياري)</label>'
-        + '<input id="bcImage" type="url" dir="ltr" class="input" placeholder="https://.../image.jpg" /></div>'
-        + '<button type="button" id="sendBroadcastBtn" class="btn btn-primary">📣 إرسال الإشعار الآن</button>'
+        + '<div class="field" style="margin:0;"><label for="bcTitle" style="font-size:11px;margin-bottom:2px;">عنوان الإشعار</label>'
+        + '<input id="bcTitle" type="text" class="input" style="padding:6px 8px;font-size:12px;" placeholder="تنبيه هام..." /></div>'
+        + '</div>'
+        + '<div class="field" style="margin-bottom:6px;"><label for="bcBody" style="font-size:11px;margin-bottom:2px;">نص الرسالة</label>'
+        + '<textarea id="bcBody" class="textarea" rows="2" style="padding:6px 8px;font-size:12.5px;min-height:54px;" placeholder="اكتب رسالة الإشعار هنا..."></textarea></div>'
+        + '<div class="field" style="margin-bottom:7px;"><label for="bcImage" style="font-size:11px;margin-bottom:2px;">رابط صورة كبيرة (اختياري)</label>'
+        + '<input id="bcImage" type="url" dir="ltr" class="input" style="padding:5px 8px;font-size:12px;" placeholder="https://.../image.jpg" /></div>'
+        + '<button type="button" id="sendBroadcastBtn" class="btn btn-primary btn-sm" style="min-height:36px;font-size:13px;">📣 إرسال الإشعار الآن</button>'
         + '</div>'
       : '';
 
     return broadcastCard
-      + '<div class="card">'
-      + '<h2 class="card-title">اختبار إشعارات الموبايل ' + permBadge + '</h2>'
-      + '<div class="setting-actions">'
-      + installBtn
-      + '<button type="button" id="enablePushBtn" class="btn btn-primary">🔔 تفعيل إشعارات Push لهذا الجهاز</button>'
-      + '<button type="button" id="testLocalNotifBtn" class="btn btn-soft">⚡ إرسال إشعار تجريبي فوري الآن</button>'
+      + '<div class="card" style="padding:10px 12px;margin-bottom:8px;">'
+      + '<h2 class="card-title" style="font-size:13.5px;margin-bottom:7px;">إشعارات الموبايل ' + permBadge + '</h2>'
+      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:' + (installBtn ? '6px' : '0') + ';">'
+      + '<button type="button" id="enablePushBtn" class="btn ' + (isPushOn ? 'btn-soft' : 'btn-primary') + ' btn-sm" style="width:100%;min-height:34px;font-size:11.5px;white-space:nowrap;">🔔 ' + (isPushOn ? 'إعادة ربط Push' : 'تفعيل Push') + '</button>'
+      + '<button type="button" id="testLocalNotifBtn" class="btn btn-outline btn-sm" style="width:100%;min-height:34px;font-size:11.5px;white-space:nowrap;">⚡ إشعار تجريبي</button>'
       + '</div>'
-      + '<div class="hint-box">ملاحظة مهمة: داخل تطبيق الأندرويد (APK) تصل الإشعارات تلقائياً بمجرد السماح بالإشعارات عند فتح التطبيق.</div>'
+      + installBtn
+      + '<div class="hint-box" style="margin-top:7px;padding:7px 9px;font-size:11px;">داخل تطبيق الأندرويد (APK) تصل الإشعارات تلقائياً بمجرد السماح بالإشعارات عند فتح التطبيق.</div>'
       + '</div>'
       + apiConfigCard
       + changePinCard;
@@ -1746,6 +1798,26 @@
     }
     const csvBtn = $("exportCsvBtn");
     if (csvBtn) csvBtn.addEventListener("click", exportReportsCsv);
+    document.querySelectorAll(".pill[data-rpreset]").forEach(function (pill) {
+      pill.addEventListener("click", function () {
+        const mode = pill.getAttribute("data-rpreset");
+        const now = new Date();
+        const fmt = function (dt) {
+          return dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
+        };
+        let fromDt = new Date(now);
+        if (mode === "week") fromDt.setDate(now.getDate() - 6);
+        else if (mode === "month") fromDt = new Date(now.getFullYear(), now.getMonth(), 1);
+        state.reportFrom = fmt(fromDt);
+        state.reportTo = fmt(now);
+        const fEl = $("reportFrom");
+        const tEl = $("reportTo");
+        if (fEl) fEl.value = state.reportFrom;
+        if (tEl) tEl.value = state.reportTo;
+        if (applyBtn) applyBtn.click();
+        else render();
+      });
+    });
     document.querySelectorAll(".pill[data-rscope]").forEach(function (pill) {
       pill.addEventListener("click", function () {
         state.reportScope = pill.getAttribute("data-rscope");
@@ -1754,16 +1826,35 @@
     });
     document.querySelectorAll(".pill[data-rfilter]").forEach(function (pill) {
       pill.addEventListener("click", function () {
-        state.reportStatus = pill.getAttribute("data-rfilter");
+        const val = pill.getAttribute("data-rfilter");
+        state.reportStatus = state.reportStatus === val ? "all" : val;
         render();
       });
     });
 
-    // Plan expand
+    // Plan sort & expand
+    document.querySelectorAll(".pill[data-plansort]").forEach(function (pill) {
+      pill.addEventListener("click", function () {
+        state.planSort = pill.getAttribute("data-plansort");
+        render();
+      });
+    });
     document.querySelectorAll(".plan-card[data-plan-emp]").forEach(function (card) {
       card.addEventListener("click", function () {
         const nm = card.getAttribute("data-plan-emp");
         state.expandedPlan = state.expandedPlan === nm ? null : nm;
+        render();
+      });
+    });
+
+    // Team PIN eye toggle
+    document.querySelectorAll(".team-pin-eye").forEach(function (btn) {
+      btn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        const nm = btn.getAttribute("data-name");
+        if (!state.revealedPins) state.revealedPins = new Set();
+        if (state.revealedPins.has(nm)) state.revealedPins.delete(nm);
+        else state.revealedPins.add(nm);
         render();
       });
     });
