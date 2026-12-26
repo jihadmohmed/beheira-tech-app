@@ -63,6 +63,9 @@
     reportStatus: "all", // all | recorded | absent
     reportScope: "all", // all | region | external
     reportSort: "region", // region | time | alpha | location | signOffice
+    reportView: "summary", // summary | days | list
+    reportExpandedDay: null,
+    reportLimit: 60,
     planSort: "desc", // desc | asc | alpha
     revealedPins: new Set(),
     expandedPlan: null,
@@ -1182,6 +1185,75 @@
     });
   }
 
+  function getFilteredReportRows(d) {
+    const allEntries = buildReportEntries(d);
+    const empFiltered = state.reportEmp === "all"
+      ? allEntries
+      : allEntries.filter(function (m) { return normAr(m.name) === normAr(state.reportEmp); });
+    const regionCount = empFiltered.filter(function (m) { return m.isRegion; }).length;
+    const extCount = empFiltered.filter(function (m) { return !m.isRegion; }).length;
+    const scopeFiltered = empFiltered.filter(function (m) {
+      if (state.reportScope === "region") return m.isRegion;
+      if (state.reportScope === "external") return !m.isRegion;
+      return true;
+    });
+    const workCount = scopeFiltered.filter(function (m) { return !m.isAbsent && !m.isLeave; }).length;
+    const leaveCount = scopeFiltered.filter(function (m) { return !m.isAbsent && m.isLeave; }).length;
+    const absCount = scopeFiltered.filter(function (m) { return m.isAbsent; }).length;
+    const recCount = workCount + leaveCount;
+    const filtered = sortReportEntries(scopeFiltered.filter(function (m) {
+      if (state.reportStatus === "work") return !m.isAbsent && !m.isLeave;
+      if (state.reportStatus === "leave") return !m.isAbsent && m.isLeave;
+      if (state.reportStatus === "recorded") return !m.isAbsent;
+      if (state.reportStatus === "absent") return m.isAbsent;
+      return true;
+    }));
+    return {
+      allEntries: allEntries,
+      empFiltered: empFiltered,
+      scopeFiltered: scopeFiltered,
+      filtered: filtered,
+      regionCount: regionCount,
+      extCount: extCount,
+      workCount: workCount,
+      leaveCount: leaveCount,
+      absCount: absCount,
+      recCount: recCount
+    };
+  }
+
+  function computeReportEmpSummary(entries) {
+    const map = {};
+    (entries || []).forEach(function (m) {
+      const k = normAr(m.name);
+      if (!map[k]) {
+        map[k] = {
+          name: m.name,
+          signOffice: m.signOffice,
+          isRegion: m.isRegion,
+          work: 0,
+          leave: 0,
+          absent: 0,
+          total: 0
+        };
+      }
+      const row = map[k];
+      row.total++;
+      if (m.isAbsent) row.absent++;
+      else if (m.isLeave) row.leave++;
+      else row.work++;
+    });
+    return Object.values(map).map(function (r) {
+      const done = r.work + r.leave;
+      r.rate = r.total > 0 ? Math.round((done / r.total) * 100) : 0;
+      return r;
+    }).sort(function (a, b) {
+      if (a.isRegion !== b.isRegion) return a.isRegion ? -1 : 1;
+      if (b.absent !== a.absent) return b.absent - a.absent;
+      return String(a.name).localeCompare(String(b.name), "ar");
+    });
+  }
+
   function viewAdminReports() {
     const d = state.adminDash;
     if (!d) return '<div class="card empty-state">جاري التحميل...</div>';
@@ -1191,54 +1263,115 @@
     (d.movements || []).forEach(function (m) { if (m.name) namesSet.add(m.name); });
     const names = Array.from(namesSet);
 
-    const allEntries = buildReportEntries(d);
-    const empFiltered = state.reportEmp === "all"
-      ? allEntries
-      : allEntries.filter(function (m) { return normAr(m.name) === normAr(state.reportEmp); });
+    const r = getFilteredReportRows(d);
+    const totalScope = r.scopeFiltered.length;
+    const complianceRate = totalScope > 0 ? Math.round((r.recCount / totalScope) * 100) : 0;
+    const rateCls = complianceRate >= 85 ? "green" : (complianceRate >= 60 ? "blue" : "red");
+    const todayStr = todayYmd();
+    const isTodayPreset = state.reportFrom === todayStr && state.reportTo === todayStr;
+    const viewMode = state.reportView || "summary";
 
-    const regionCount = empFiltered.filter(function (m) { return m.isRegion; }).length;
-    const extCount = empFiltered.filter(function (m) { return !m.isRegion; }).length;
-
-    const scopeFiltered = empFiltered.filter(function (m) {
-      if (state.reportScope === "region") return m.isRegion;
-      if (state.reportScope === "external") return !m.isRegion;
-      return true;
-    });
-
-    const recCount = scopeFiltered.filter(function (m) { return !m.isAbsent; }).length;
-    const absCount = scopeFiltered.filter(function (m) { return m.isAbsent; }).length;
-
-    const filtered = sortReportEntries(scopeFiltered.filter(function (m) {
-      if (state.reportStatus === "recorded") return !m.isAbsent;
-      if (state.reportStatus === "absent") return m.isAbsent;
-      return true;
-    }));
-
-    const rows = filtered.map(function (m) {
+    const renderEntryRow = function (m) {
       const rowCls = m.isRegion ? "list-item region-row" : "list-item";
       const tag = formatSignTag({ signOffice: m.signOffice, isRegion: m.isRegion });
       if (m.isAbsent) {
-        return '<div class="' + rowCls + '" style="padding:7px 10px;"><div class="list-main"><div class="title" style="color:var(--danger);font-size:13.5px;">' + escapeHtml(m.name) + tag + '</div>'
+        return '<div class="' + rowCls + '" style="padding:7px 10px;"><div class="list-main"><div class="title" style="color:var(--danger);font-size:13px;">' + escapeHtml(m.name) + tag + '</div>'
           + '<div class="sub">' + escapeHtml(m.day) + '</div></div>'
           + '<div class="list-side"><span class="badge badge-absent" style="padding:2px 7px;font-size:10.5px;">لم يسجل</span><span class="time-txt">' + escapeHtml(m.date) + '</span></div></div>';
       }
-      return '<div class="' + rowCls + '" style="padding:7px 10px;"><div class="list-main"><div class="title" style="font-size:13.5px;">' + escapeHtml(m.name) + tag + '</div>'
+      return '<div class="' + rowCls + '" style="padding:7px 10px;"><div class="list-main"><div class="title" style="font-size:13px;">' + escapeHtml(m.name) + tag + '</div>'
         + '<div class="sub">' + escapeHtml(m.location) + (m.reason && m.reason !== "-" ? " • " + escapeHtml(m.reason) : "") + '</div></div>'
         + '<div class="list-side"><span class="badge ' + (m.isLeave ? "badge-leave" : "badge-ok") + '" style="padding:2px 7px;font-size:10.5px;">' + (m.isLeave ? "إجازة" : "عمل") + '</span><span class="time-txt">' + escapeHtml(m.date) + ' ' + escapeHtml(m.time) + '</span></div></div>';
-    }).join("");
+    };
 
-    const todayStr = todayYmd();
-    const isTodayPreset = state.reportFrom === todayStr && state.reportTo === todayStr;
-
-    const filterBars = allEntries.length > 0
-      ? '<div class="filter-row" style="margin-bottom:6px;gap:5px;flex-wrap:wrap;">'
-        + '<button type="button" class="pill ' + (state.reportScope === "all" ? "active" : "") + '" data-rscope="all" style="padding:3px 9px;font-size:11px;">الكل (' + empFiltered.length + ')</button>'
-        + '<button type="button" class="pill ' + (state.reportScope === "region" ? "active" : "") + '" data-rscope="region" style="padding:3px 9px;font-size:11px;">★ المنطقة (' + regionCount + ')</button>'
-        + '<button type="button" class="pill ' + (state.reportScope === "external" ? "active" : "") + '" data-rscope="external" style="padding:3px 9px;font-size:11px;">خارجية (' + extCount + ')</button>'
-        + '<button type="button" class="pill ' + (state.reportStatus === "recorded" ? "active" : "") + '" data-rfilter="recorded" style="padding:3px 9px;font-size:11px;">مسجل (' + recCount + ')</button>'
-        + '<button type="button" class="pill ' + (state.reportStatus === "absent" ? "active" : "") + '" data-rfilter="absent" style="padding:3px 9px;font-size:11px;">لم يسجل (' + absCount + ')</button>'
+    const kpiStrip = totalScope > 0
+      ? '<div class="kpi-grid" style="margin-bottom:8px;">'
+        + '<div class="kpi" style="padding:8px 4px;"><div class="num" style="font-size:17px;">' + totalScope + '</div><div class="lbl" style="font-size:10.5px;">السجلات</div></div>'
+        + '<div class="kpi ' + rateCls + '" style="padding:8px 4px;"><div class="num" style="font-size:17px;">' + complianceRate + '%</div><div class="lbl" style="font-size:10.5px;">الالتزام</div></div>'
+        + '<div class="kpi green" style="padding:8px 4px;"><div class="num" style="font-size:15px;" dir="ltr">' + r.workCount + ' / ' + r.leaveCount + '</div><div class="lbl" style="font-size:10.5px;">عمل / إجازة</div></div>'
+        + '<div class="kpi red" style="padding:8px 4px;"><div class="num" style="font-size:17px;">' + r.absCount + '</div><div class="lbl" style="font-size:10.5px;">لم يسجل</div></div>'
         + '</div>'
       : '';
+
+    const filterBars = r.allEntries.length > 0
+      ? '<div class="filter-row" style="margin-bottom:6px;gap:5px;flex-wrap:wrap;">'
+        + '<button type="button" class="pill ' + (state.reportScope === "all" ? "active" : "") + '" data-rscope="all" style="padding:3px 9px;font-size:11px;">الكل (' + r.empFiltered.length + ')</button>'
+        + '<button type="button" class="pill ' + (state.reportScope === "region" ? "active" : "") + '" data-rscope="region" style="padding:3px 9px;font-size:11px;">★ المنطقة (' + r.regionCount + ')</button>'
+        + '<button type="button" class="pill ' + (state.reportScope === "external" ? "active" : "") + '" data-rscope="external" style="padding:3px 9px;font-size:11px;">خارجية (' + r.extCount + ')</button>'
+        + '<button type="button" class="pill ' + (state.reportStatus === "work" ? "active" : "") + '" data-rfilter="work" style="padding:3px 9px;font-size:11px;">عمل (' + r.workCount + ')</button>'
+        + '<button type="button" class="pill ' + (state.reportStatus === "leave" ? "active" : "") + '" data-rfilter="leave" style="padding:3px 9px;font-size:11px;">إجازة (' + r.leaveCount + ')</button>'
+        + '<button type="button" class="pill ' + (state.reportStatus === "absent" ? "active" : "") + '" data-rfilter="absent" style="padding:3px 9px;font-size:11px;">لم يسجل (' + r.absCount + ')</button>'
+        + '</div>'
+      : '';
+
+    const viewSwitcher = totalScope > 0
+      ? '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin-bottom:8px;">'
+        + '<button type="button" class="btn btn-sm ' + (viewMode === "summary" ? "btn-primary" : "btn-outline") + '" data-rview="summary" style="width:100%;min-height:32px;font-size:11.5px;padding:0 6px;">👤 بالموظف</button>'
+        + '<button type="button" class="btn btn-sm ' + (viewMode === "days" ? "btn-primary" : "btn-outline") + '" data-rview="days" style="width:100%;min-height:32px;font-size:11.5px;padding:0 6px;">📅 بالأيام</button>'
+        + '<button type="button" class="btn btn-sm ' + (viewMode === "list" ? "btn-primary" : "btn-outline") + '" data-rview="list" style="width:100%;min-height:32px;font-size:11.5px;padding:0 6px;">📋 التفاصيل</button>'
+        + '</div>'
+      : '';
+
+    let bodyHtml = '';
+    if (r.filtered.length === 0) {
+      bodyHtml = '<div class="card empty-state" style="padding:18px 8px;">لا توجد نتائج في الفترة المحددة</div>';
+    } else if (viewMode === "summary") {
+      const empSum = computeReportEmpSummary(r.scopeFiltered);
+      const cards = empSum.map(function (es) {
+        const tag = formatSignTag({ signOffice: es.signOffice, isRegion: es.isRegion });
+        const bcls = es.rate < 60 ? "badge-absent" : (es.rate < 85 ? "badge-warn" : "badge-ok");
+        const barCls = es.rate < 60 ? "low" : (es.rate < 85 ? "mid" : "");
+        return '<div class="list-item report-emp-row ' + (es.isRegion ? "region-row" : "") + '" data-remp="' + escapeHtml(es.name) + '" style="cursor:pointer;padding:8px 10px;display:block;">'
+          + '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">'
+          + '<div style="min-width:0;font-weight:700;font-size:13.5px;">' + escapeHtml(es.name) + tag + '</div>'
+          + '<span style="display:inline-flex;align-items:center;gap:4px;"><span class="badge ' + bcls + '" dir="ltr" style="padding:2px 7px;font-size:10.5px;">' + es.rate + '%</span><span style="color:var(--text-faint);font-size:14px;">‹</span></span>'
+          + '</div>'
+          + '<div class="progress-track" style="height:5px;margin:5px 0 4px;"><div class="progress-fill ' + barCls + '" style="width:' + es.rate + '%;"></div></div>'
+          + '<div style="display:flex;gap:10px;font-size:11px;color:var(--text-muted);">'
+          + '<span>عمل: <strong style="color:var(--brand-dark);">' + es.work + '</strong></span>'
+          + '<span>إجازة: <strong style="color:#1d4ed8;">' + es.leave + '</strong></span>'
+          + '<span>لم يسجل: <strong style="color:var(--danger);">' + es.absent + '</strong></span>'
+          + '</div></div>';
+      }).join("");
+      bodyHtml = '<div class="card" style="padding:10px 12px;">'
+        + '<h2 class="card-title" style="font-size:13.5px;margin-bottom:6px;"><span>ملخص التزام الفريق (' + empSum.length + ' موظف)</span><span style="font-size:10.5px;color:var(--text-faint);font-weight:600;">اضغط للتفاصيل</span></h2>'
+        + cards + '</div>';
+    } else if (viewMode === "days") {
+      const dayGroups = {};
+      r.filtered.forEach(function (m) {
+        if (!dayGroups[m.date]) dayGroups[m.date] = { date: m.date, day: m.day, items: [], work: 0, leave: 0, absent: 0 };
+        const g = dayGroups[m.date];
+        g.items.push(m);
+        if (m.isAbsent) g.absent++;
+        else if (m.isLeave) g.leave++;
+        else g.work++;
+      });
+      const sortedDates = Object.keys(dayGroups).sort(function (a, b) { return a < b ? 1 : -1; });
+      const activeDay = state.reportExpandedDay || sortedDates[0];
+      bodyHtml = sortedDates.map(function (dt) {
+        const g = dayGroups[dt];
+        const expanded = activeDay === dt;
+        return '<div class="card" style="padding:0;margin-bottom:7px;overflow:hidden;">'
+          + '<button type="button" class="report-day-toggle" data-rday="' + escapeHtml(dt) + '" style="width:100%;background:' + (expanded ? "var(--brand-soft)" : "#fff") + ';border:none;padding:9px 12px;display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:pointer;text-align:right;">'
+          + '<span style="font-weight:700;font-size:13px;color:var(--text);">' + escapeHtml(g.day) + ' <span dir="ltr" style="color:var(--text-muted);font-size:11.5px;">(' + escapeHtml(dt) + ')</span></span>'
+          + '<span style="display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;">'
+          + '<span style="color:var(--brand-dark);">عمل ' + g.work + '</span>'
+          + (g.leave > 0 ? '<span style="color:#1d4ed8;">• إجازة ' + g.leave + '</span>' : '')
+          + (g.absent > 0 ? '<span style="color:var(--danger);">• غياب ' + g.absent + '</span>' : '')
+          + '<span style="color:var(--text-faint);font-size:13px;">' + (expanded ? "⌄" : "‹") + '</span>'
+          + '</span></button>'
+          + (expanded ? '<div style="padding:4px 8px 8px;">' + g.items.map(renderEntryRow).join("") + '</div>' : '')
+          + '</div>';
+      }).join("");
+    } else {
+      const limit = state.reportLimit || 60;
+      const visible = r.filtered.slice(0, limit);
+      const moreBtn = r.filtered.length > visible.length
+        ? '<button type="button" id="reportMoreBtn" class="btn btn-soft btn-sm" style="width:100%;margin-top:6px;min-height:34px;font-size:12px;">عرض المزيد (' + (r.filtered.length - visible.length) + ' سجل متبقي)</button>'
+        : '';
+      bodyHtml = '<div class="card" style="padding:10px 12px;"><h2 class="card-title" style="font-size:13.5px;margin-bottom:6px;">السجلات المفصلة (' + r.filtered.length + ')</h2>'
+        + visible.map(renderEntryRow).join("") + moreBtn + '</div>';
+    }
 
     return '<div class="card" style="padding:10px 12px;margin-bottom:8px;">'
       + '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">'
@@ -1264,13 +1397,15 @@
       + '<option value="signOffice" ' + (state.reportSort === "signOffice" ? "selected" : "") + '>مقر التوقيع</option>'
       + '</select></div>'
       + '</div>'
-      + '<div style="display:flex;gap:7px;">'
-      + '<button type="button" id="applyReportFilter" class="btn btn-primary btn-sm" style="flex:1;min-height:36px;font-size:13px;">عرض النتائج</button>'
-      + '<button type="button" id="exportCsvBtn" class="btn btn-soft btn-sm" style="width:auto;min-height:36px;padding:0 14px;font-size:12.5px;">تصدير CSV</button>'
+      + '<div style="display:flex;gap:6px;">'
+      + '<button type="button" id="applyReportFilter" class="btn btn-primary btn-sm" style="flex:1;min-height:36px;font-size:12.5px;">عرض النتائج</button>'
+      + '<button type="button" id="printReportBtn" class="btn btn-outline btn-sm" style="width:auto;min-height:36px;padding:0 11px;font-size:12px;" title="طباعة أو حفظ PDF">🖨️ PDF</button>'
+      + '<button type="button" id="exportCsvBtn" class="btn btn-soft btn-sm" style="width:auto;min-height:36px;padding:0 11px;font-size:12px;">CSV</button>'
       + '</div></div>'
+      + kpiStrip
       + filterBars
-      + '<div class="card" style="padding:10px 12px;"><h2 class="card-title" style="font-size:13.5px;margin-bottom:6px;">النتائج (' + filtered.length + ' سجل)</h2>'
-      + (rows || '<div class="empty-state" style="padding:18px 8px;">لا توجد نتائج في الفترة المحددة</div>') + '</div>';
+      + viewSwitcher
+      + bodyHtml;
   }
 
   function viewAdminTeam() {
@@ -1798,6 +1933,37 @@
     }
     const csvBtn = $("exportCsvBtn");
     if (csvBtn) csvBtn.addEventListener("click", exportReportsCsv);
+    const printBtn = $("printReportBtn");
+    if (printBtn) printBtn.addEventListener("click", printReportsPdf);
+    document.querySelectorAll("[data-rview]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        state.reportView = btn.getAttribute("data-rview");
+        state.reportLimit = 60;
+        render();
+      });
+    });
+    document.querySelectorAll(".report-emp-row[data-remp]").forEach(function (row) {
+      row.addEventListener("click", function () {
+        state.reportEmp = row.getAttribute("data-remp");
+        state.reportView = "list";
+        state.reportLimit = 60;
+        render();
+      });
+    });
+    document.querySelectorAll(".report-day-toggle[data-rday]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const dt = btn.getAttribute("data-rday");
+        state.reportExpandedDay = state.reportExpandedDay === dt ? "__none__" : dt;
+        render();
+      });
+    });
+    const rMoreBtn = $("reportMoreBtn");
+    if (rMoreBtn) {
+      rMoreBtn.addEventListener("click", function () {
+        state.reportLimit = (state.reportLimit || 60) + 60;
+        render();
+      });
+    }
     document.querySelectorAll(".pill[data-rpreset]").forEach(function (pill) {
       pill.addEventListener("click", function () {
         const mode = pill.getAttribute("data-rpreset");
@@ -2385,20 +2551,7 @@
   function exportReportsCsv() {
     const d = state.adminDash;
     if (!d) return;
-    const allEntries = buildReportEntries(d);
-    const empFiltered = state.reportEmp === "all"
-      ? allEntries
-      : allEntries.filter(function (m) { return normAr(m.name) === normAr(state.reportEmp); });
-    const scopeFiltered = empFiltered.filter(function (m) {
-      if (state.reportScope === "region") return m.isRegion;
-      if (state.reportScope === "external") return !m.isRegion;
-      return true;
-    });
-    const rows = sortReportEntries(scopeFiltered.filter(function (m) {
-      if (state.reportStatus === "recorded") return !m.isAbsent;
-      if (state.reportStatus === "absent") return m.isAbsent;
-      return true;
-    }));
+    const rows = getFilteredReportRows(d).filtered;
     const header = ["التاريخ", "اليوم", "الوقت", "الاسم", "مقر التوقيع", "الحالة", "مقر التواجد / الحالة", "ملاحظات"];
     const csvRows = [header].concat(rows.map(function (r) {
       const st = r.isAbsent ? "لم يسجل" : (r.isLeave ? "إجازة" : "عمل");
@@ -2413,6 +2566,76 @@
     a.download = "تقرير_تحركات_" + state.reportFrom + "_" + state.reportTo + ".csv";
     a.click();
     showToast("تم تصدير ملف CSV بنجاح ✅", "ok");
+  }
+
+  function printReportsPdf() {
+    const d = state.adminDash;
+    if (!d) return;
+    const r = getFilteredReportRows(d);
+    const totalScope = r.scopeFiltered.length;
+    if (totalScope === 0) {
+      showToast("لا توجد بيانات للطباعة في هذه الفترة", "err");
+      return;
+    }
+    const complianceRate = totalScope > 0 ? Math.round((r.recCount / totalScope) * 100) : 0;
+    const empSum = computeReportEmpSummary(r.scopeFiltered);
+    const sumRowsHtml = empSum.map(function (es, i) {
+      return '<tr><td>' + (i + 1) + '</td><td style="text-align:right;font-weight:700;">' + escapeHtml(es.name)
+        + '</td><td>' + escapeHtml(es.signOffice)
+        + '</td><td>' + es.work
+        + '</td><td>' + es.leave
+        + '</td><td style="color:#b91c1c;font-weight:700;">' + es.absent
+        + '</td><td style="font-weight:700;">' + es.rate + '%</td></tr>';
+    }).join("");
+    const detailRowsHtml = r.filtered.slice(0, 300).map(function (m) {
+      const st = m.isAbsent ? "لم يسجل" : (m.isLeave ? "إجازة" : "عمل");
+      const color = m.isAbsent ? "#b91c1c" : (m.isLeave ? "#1d4ed8" : "#005a2b");
+      return '<tr><td>' + escapeHtml(m.date) + '</td><td>' + escapeHtml(m.day)
+        + '</td><td style="text-align:right;font-weight:600;">' + escapeHtml(m.name)
+        + '</td><td style="color:' + color + ';font-weight:700;">' + st
+        + '</td><td style="text-align:right;">' + escapeHtml(m.location)
+        + '</td><td>' + escapeHtml(m.time) + '</td></tr>';
+    }).join("");
+
+    const win = window.open("", "_blank");
+    if (!win) {
+      showToast("المتصفح منع فتح نافذة الطباعة — اسمح بالنوافذ المنبثقة", "err");
+      return;
+    }
+    const html = '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8">'
+      + '<title>تقرير التواجد والتحركات - بوابة البريد المصري</title>'
+      + '<style>body{font-family:Cairo,Arial,sans-serif;color:#111;margin:18px;font-size:12px;}'
+      + '.hdr{background:#007F3E;color:#fff;padding:12px 16px;border-bottom:4px solid #C59B27;border-radius:8px;display:flex;justify-content:space-between;align-items:center;}'
+      + '.hdr h1{margin:0;font-size:16px;}.hdr p{margin:3px 0 0;font-size:11px;opacity:.92;}'
+      + '.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0;}'
+      + '.kpi{border:1px solid #d1d5db;border-radius:8px;padding:8px;text-align:center;}'
+      + '.kpi b{display:block;font-size:16px;color:#005a2b;}'
+      + 'h2{font-size:13px;color:#005a2b;margin:14px 0 6px;border-right:4px solid #C59B27;padding-right:8px;}'
+      + 'table{width:100%;border-collapse:collapse;font-size:11px;}'
+      + 'th,td{border:1px solid #d1d5db;padding:5px 6px;text-align:center;}'
+      + 'th{background:#eef7f1;color:#005a2b;font-weight:700;}'
+      + '.sig{margin-top:20px;padding-top:10px;border-top:1px dashed #9ca3af;display:flex;justify-content:space-between;font-size:11px;color:#374151;}'
+      + '@media print{button{display:none!important;}body{margin:8px;}}</style></head><body>'
+      + '<div class="hdr"><div><h1>الهيئة القومية للبريد • البريد المصري</h1><p>تقرير متابعة التواجد والتحركات اليومية — منطقة بريد البحيرة</p></div>'
+      + '<div style="text-align:left;font-size:11px;">من: ' + escapeHtml(state.reportFrom) + '<br>إلى: ' + escapeHtml(state.reportTo) + '</div></div>'
+      + '<div class="kpis">'
+      + '<div class="kpi"><b>' + totalScope + '</b>إجمالي السجلات</div>'
+      + '<div class="kpi"><b>' + complianceRate + '%</b>نسبة الالتزام</div>'
+      + '<div class="kpi"><b>' + r.workCount + ' / ' + r.leaveCount + '</b>عمل / إجازة</div>'
+      + '<div class="kpi"><b style="color:#b91c1c;">' + r.absCount + '</b>لم يسجل</div>'
+      + '</div>'
+      + '<h2>ملخص التزام الفريق (' + empSum.length + ' موظف)</h2>'
+      + '<table><thead><tr><th>#</th><th>الاسم</th><th>مقر التوقيع</th><th>عمل</th><th>إجازة</th><th>لم يسجل</th><th>الالتزام</th></tr></thead><tbody>' + sumRowsHtml + '</tbody></table>'
+      + '<h2>السجلات التفصيلية (' + Math.min(r.filtered.length, 300) + ' من ' + r.filtered.length + ')</h2>'
+      + '<table><thead><tr><th>التاريخ</th><th>اليوم</th><th>الاسم</th><th>الحالة</th><th>المقر / المكان</th><th>الوقت</th></tr></thead><tbody>' + detailRowsHtml + '</tbody></table>'
+      + '<div class="sig"><div><strong>إعداد ومتابعة:</strong> جهاد عبد الكريم — رئيس قسم الدعم الفني، منطقة بريد البحيرة</div>'
+      + '<div>تاريخ الاستخراج: ' + todayYmd() + '</div></div>'
+      + '<div style="text-align:center;margin-top:14px;"><button onclick="window.print()" style="background:#007F3E;color:#fff;border:none;border-radius:8px;padding:8px 20px;font-size:13px;font-weight:700;cursor:pointer;">🖨️ طباعة / حفظ كـ PDF</button></div>'
+      + '<script>window.onload=function(){setTimeout(function(){window.print();},250);};<\/script>'
+      + '</body></html>';
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
   }
 
   function exitGuestCiscoMode() {
