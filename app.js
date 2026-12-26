@@ -1231,12 +1231,12 @@
     const isTodayPreset = state.reportFrom === todayStr && state.reportTo === todayStr;
 
     const filterBars = allEntries.length > 0
-      ? '<div class="filter-row" style="margin-bottom:5px;gap:5px;">'
-        + '<button type="button" class="pill ' + (state.reportScope === "all" ? "active" : "") + '" data-rscope="all" style="padding:4px 9px;font-size:11.5px;">الكل (' + empFiltered.length + ')</button>'
-        + '<button type="button" class="pill ' + (state.reportScope === "region" ? "active" : "") + '" data-rscope="region" style="padding:4px 9px;font-size:11.5px;">★ المنطقة (' + regionCount + ')</button>'
-        + '<button type="button" class="pill ' + (state.reportScope === "external" ? "active" : "") + '" data-rscope="external" style="padding:4px 9px;font-size:11.5px;">خارجية (' + extCount + ')</button>'
-        + '<button type="button" class="pill ' + (state.reportStatus === "recorded" ? "active" : "") + '" data-rfilter="recorded" style="padding:4px 9px;font-size:11.5px;">مسجل (' + recCount + ')</button>'
-        + '<button type="button" class="pill ' + (state.reportStatus === "absent" ? "active" : "") + '" data-rfilter="absent" style="padding:4px 9px;font-size:11.5px;">لم يسجل (' + absCount + ')</button>'
+      ? '<div class="filter-row" style="margin-bottom:6px;gap:5px;flex-wrap:wrap;">'
+        + '<button type="button" class="pill ' + (state.reportScope === "all" ? "active" : "") + '" data-rscope="all" style="padding:3px 9px;font-size:11px;">الكل (' + empFiltered.length + ')</button>'
+        + '<button type="button" class="pill ' + (state.reportScope === "region" ? "active" : "") + '" data-rscope="region" style="padding:3px 9px;font-size:11px;">★ المنطقة (' + regionCount + ')</button>'
+        + '<button type="button" class="pill ' + (state.reportScope === "external" ? "active" : "") + '" data-rscope="external" style="padding:3px 9px;font-size:11px;">خارجية (' + extCount + ')</button>'
+        + '<button type="button" class="pill ' + (state.reportStatus === "recorded" ? "active" : "") + '" data-rfilter="recorded" style="padding:3px 9px;font-size:11px;">مسجل (' + recCount + ')</button>'
+        + '<button type="button" class="pill ' + (state.reportStatus === "absent" ? "active" : "") + '" data-rfilter="absent" style="padding:3px 9px;font-size:11px;">لم يسجل (' + absCount + ')</button>'
         + '</div>'
       : '';
 
@@ -1640,7 +1640,7 @@
         + '<div class="date-grid" style="gap:7px;margin-bottom:7px;">'
         + '<input id="oldPinInput" type="password" inputmode="numeric" class="input" style="padding:6px 8px;font-size:12.5px;" placeholder="الرمز الحالي" />'
         + '<input id="newPinInput" type="password" inputmode="numeric" class="input" style="padding:6px 8px;font-size:12.5px;" placeholder="الرمز الجديد (4-6)" />'
-        + '</div><button type="button" id="changePinBtn" class="btn btn-outline btn-sm" style="min-height:34px;font-size:12.5px;">حفظ الرمز الجديد</button></div>'
+        + '</div><button type="button" id="changePinBtn" class="btn btn-outline btn-sm" style="width:100%;min-height:34px;font-size:12.5px;">حفظ الرمز الجديد</button></div>'
       : '';
 
     // إعدادات الـ API و OneSignal تظهر للمدير فقط (حماية ومنع العبث بالربط)
@@ -1663,8 +1663,8 @@
         + '<div class="date-grid" style="gap:7px;margin-bottom:6px;">'
         + '<div class="field" style="margin:0;"><label for="bcAudience" style="font-size:11px;margin-bottom:2px;">الفئة المستهدفة</label>'
         + '<select id="bcAudience" class="select" style="padding:6px 8px;font-size:12px;">'
-        + '<option value="all">الجميع (كل المستخدمين)</option>'
-        + '<option value="tech">فريق الدعم الفني فقط</option>'
+        + '<option value="all">الجميع (الكل)</option>'
+        + '<option value="tech">فريق الدعم الفني</option>'
         + '<option value="absent">غير المسجلين اليوم</option>'
         + '</select></div>'
         + '<div class="field" style="margin:0;"><label for="bcTitle" style="font-size:11px;margin-bottom:2px;">عنوان الإشعار</label>'
@@ -1674,7 +1674,7 @@
         + '<textarea id="bcBody" class="textarea" rows="2" style="padding:6px 8px;font-size:12.5px;min-height:54px;" placeholder="اكتب رسالة الإشعار هنا..."></textarea></div>'
         + '<div class="field" style="margin-bottom:7px;"><label for="bcImage" style="font-size:11px;margin-bottom:2px;">رابط صورة كبيرة (اختياري)</label>'
         + '<input id="bcImage" type="url" dir="ltr" class="input" style="padding:5px 8px;font-size:12px;" placeholder="https://.../image.jpg" /></div>'
-        + '<button type="button" id="sendBroadcastBtn" class="btn btn-primary btn-sm" style="min-height:36px;font-size:13px;">📣 إرسال الإشعار الآن</button>'
+        + '<button type="button" id="sendBroadcastBtn" class="btn btn-primary btn-sm" style="width:100%;min-height:36px;font-size:13px;">📣 إرسال الإشعار الآن</button>'
         + '</div>'
       : '';
 
