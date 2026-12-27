@@ -1279,16 +1279,19 @@
           + '<div class="sub">' + escapeHtml(m.day) + '</div></div>'
           + '<div class="list-side"><span class="badge badge-absent" style="padding:2px 7px;font-size:10.5px;">لم يسجل</span><span class="time-txt">' + escapeHtml(m.date) + '</span></div></div>';
       }
+      const locClean = (m.location && String(m.location).trim() !== "-") ? String(m.location).trim() : "";
+      const reasonClean = (m.reason && String(m.reason).trim() !== "-") ? String(m.reason).trim() : "";
+      const subText = [locClean || (m.isLeave ? "إجازة مسجلة" : "لم يُحدد المقر"), reasonClean].filter(Boolean).join(" • ");
       return '<div class="' + rowCls + '" style="padding:7px 10px;"><div class="list-main"><div class="title" style="font-size:13px;">' + escapeHtml(m.name) + tag + '</div>'
-        + '<div class="sub">' + escapeHtml(m.location) + (m.reason && m.reason !== "-" ? " • " + escapeHtml(m.reason) : "") + '</div></div>'
-        + '<div class="list-side"><span class="badge ' + (m.isLeave ? "badge-leave" : "badge-ok") + '" style="padding:2px 7px;font-size:10.5px;">' + (m.isLeave ? "إجازة" : "عمل") + '</span><span class="time-txt">' + escapeHtml(m.date) + ' ' + escapeHtml(m.time) + '</span></div></div>';
+        + '<div class="sub">' + escapeHtml(subText) + '</div></div>'
+        + '<div class="list-side"><span class="badge ' + (m.isLeave ? "badge-leave" : "badge-ok") + '" style="padding:2px 7px;font-size:10.5px;">' + (m.isLeave ? "إجازة" : "عمل") + '</span><span class="time-txt">' + escapeHtml(m.date) + (m.time && m.time !== "-" ? ' • ' + escapeHtml(m.time) : '') + '</span></div></div>';
     };
 
     const kpiStrip = totalScope > 0
       ? '<div class="kpi-grid" style="margin-bottom:5px;gap:5px;">'
         + '<div class="kpi" style="padding:4px 2px;"><div class="num" style="font-size:15px;line-height:1.15;">' + totalScope + '</div><div class="lbl" style="font-size:9.5px;">سجل</div></div>'
         + '<div class="kpi ' + rateCls + '" style="padding:4px 2px;"><div class="num" style="font-size:15px;line-height:1.15;">' + complianceRate + '%</div><div class="lbl" style="font-size:9.5px;">الالتزام</div></div>'
-        + '<div class="kpi green" style="padding:4px 2px;"><div class="num" style="font-size:14px;line-height:1.15;" dir="ltr">' + r.workCount + '/' + r.leaveCount + '</div><div class="lbl" style="font-size:9.5px;">عمل/إجازة</div></div>'
+        + '<div class="kpi green" style="padding:4px 2px;"><div class="num" style="font-size:14px;line-height:1.15;">' + r.workCount + ' / ' + r.leaveCount + '</div><div class="lbl" style="font-size:9.5px;">عمل / إجازة</div></div>'
         + '<div class="kpi red" style="padding:4px 2px;"><div class="num" style="font-size:15px;line-height:1.15;">' + r.absCount + '</div><div class="lbl" style="font-size:9.5px;">غياب</div></div>'
         + '</div>'
       : '';
@@ -1324,10 +1327,10 @@
         return '<div class="list-item report-emp-row ' + (es.isRegion ? "region-row" : "") + '" data-remp="' + escapeHtml(es.name) + '" style="cursor:pointer;padding:5px 8px;margin-bottom:4px;display:block;">'
           + '<div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">'
           + '<div style="min-width:0;font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(es.name) + tag + '</div>'
-          + '<span style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;font-size:10px;color:var(--text-muted);">'
-          + '<span><b style="color:var(--brand-dark);">' + es.work + '</b>ع</span>'
-          + '<span><b style="color:#1d4ed8;">' + es.leave + '</b>إ</span>'
-          + '<span><b style="color:var(--danger);">' + es.absent + '</b>غ</span>'
+          + '<span style="display:inline-flex;align-items:center;gap:5px;flex-shrink:0;font-size:10px;font-weight:700;">'
+          + '<span style="color:var(--brand-dark);background:#eef7f1;border-radius:5px;padding:1px 4px;">ع:' + es.work + '</span>'
+          + '<span style="color:#1d4ed8;background:#eff6ff;border-radius:5px;padding:1px 4px;">إ:' + es.leave + '</span>'
+          + '<span style="color:var(--danger);background:#fef2f2;border-radius:5px;padding:1px 4px;">غ:' + es.absent + '</span>'
           + '<span class="badge ' + bcls + '" dir="ltr" style="padding:1px 6px;font-size:10px;">' + es.rate + '%</span>'
           + '<span style="color:var(--text-faint);font-size:13px;line-height:1;">‹</span></span>'
           + '</div>'
@@ -1337,7 +1340,7 @@
       bodyHtml = '<div class="card" style="padding:7px 9px;">'
         + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">'
         + '<strong style="font-size:12.5px;color:var(--text);">ملخص الفريق (' + empSum.length + ')</strong>'
-        + '<span style="font-size:10px;color:var(--text-faint);">ع=عمل • إ=إجازة • غ=غياب</span></div>'
+        + '<span style="font-size:10px;color:var(--text-faint);">ع = عمل • إ = إجازة • غ = غياب</span></div>'
         + cards + '</div>';
     } else if (viewMode === "days") {
       const dayGroups = {};
@@ -1372,7 +1375,10 @@
       const moreBtn = r.filtered.length > visible.length
         ? '<button type="button" id="reportMoreBtn" class="btn btn-soft btn-sm" style="width:100%;margin-top:5px;min-height:30px;font-size:11.5px;">عرض المزيد (' + (r.filtered.length - visible.length) + ' متبقي)</button>'
         : '';
-      bodyHtml = '<div class="card" style="padding:7px 9px;"><div style="font-weight:700;font-size:12.5px;margin-bottom:5px;">السجلات المفصلة (' + r.filtered.length + ')</div>'
+      const backAllBtn = state.reportEmp !== "all"
+        ? '<button type="button" id="reportBackAllBtn" class="btn btn-soft btn-sm" style="width:auto;min-height:24px;padding:0 9px;font-size:11px;">→ الكل</button>'
+        : '';
+      bodyHtml = '<div class="card" style="padding:7px 9px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;"><span style="font-weight:700;font-size:12.5px;">السجلات المفصلة (' + r.filtered.length + ')</span>' + backAllBtn + '</div>'
         + visible.map(renderEntryRow).join("") + moreBtn + '</div>';
     }
 
@@ -1960,6 +1966,14 @@
     if (rMoreBtn) {
       rMoreBtn.addEventListener("click", function () {
         state.reportLimit = (state.reportLimit || 60) + 60;
+        render();
+      });
+    }
+    const rBackAllBtn = $("reportBackAllBtn");
+    if (rBackAllBtn) {
+      rBackAllBtn.addEventListener("click", function () {
+        state.reportEmp = "all";
+        state.reportView = "summary";
         render();
       });
     }
