@@ -1234,14 +1234,34 @@
           work: 0,
           leave: 0,
           absent: 0,
-          total: 0
+          total: 0,
+          latestDate: "",
+          latestTime: "",
+          latestLocation: "",
+          latestReason: "",
+          latestIsLeave: false,
+          locations: []
         };
       }
       const row = map[k];
       row.total++;
-      if (m.isAbsent) row.absent++;
-      else if (m.isLeave) row.leave++;
-      else row.work++;
+      if (m.isAbsent) {
+        row.absent++;
+      } else {
+        if (m.isLeave) row.leave++;
+        else row.work++;
+        const loc = (m.location && String(m.location).trim() !== "-") ? String(m.location).trim() : "";
+        const rsn = (m.reason && String(m.reason).trim() !== "-") ? String(m.reason).trim() : "";
+        if (loc && row.locations.indexOf(loc) === -1) row.locations.push(loc);
+        const dt = String(m.date || "");
+        if (!row.latestDate || dt > row.latestDate || (dt === row.latestDate && parseTimeMinutes(m.time) >= parseTimeMinutes(row.latestTime))) {
+          row.latestDate = dt;
+          row.latestTime = m.time || "";
+          row.latestLocation = loc;
+          row.latestReason = rsn;
+          row.latestIsLeave = !!m.isLeave;
+        }
+      }
     });
     return Object.values(map).map(function (r) {
       const done = r.work + r.leave;
@@ -1291,7 +1311,7 @@
       ? '<div class="kpi-grid" style="margin-bottom:5px;gap:5px;">'
         + '<div class="kpi" style="padding:4px 2px;"><div class="num" style="font-size:15px;line-height:1.15;">' + totalScope + '</div><div class="lbl" style="font-size:9.5px;">سجل</div></div>'
         + '<div class="kpi ' + rateCls + '" style="padding:4px 2px;"><div class="num" style="font-size:15px;line-height:1.15;">' + complianceRate + '%</div><div class="lbl" style="font-size:9.5px;">الالتزام</div></div>'
-        + '<div class="kpi green" style="padding:4px 2px;"><div class="num" style="font-size:14px;line-height:1.15;">' + r.workCount + ' / ' + r.leaveCount + '</div><div class="lbl" style="font-size:9.5px;">عمل / إجازة</div></div>'
+        + '<div class="kpi green" style="padding:4px 2px;"><div class="num" style="display:flex;justify-content:center;align-items:center;gap:4px;font-size:14px;line-height:1.15;"><span style="color:var(--brand-dark);">' + r.workCount + '</span><span style="color:var(--text-faint);font-weight:400;">/</span><span style="color:#1d4ed8;">' + r.leaveCount + '</span></div><div class="lbl" style="font-size:9.5px;">عمل / إجازة</div></div>'
         + '<div class="kpi red" style="padding:4px 2px;"><div class="num" style="font-size:15px;line-height:1.15;">' + r.absCount + '</div><div class="lbl" style="font-size:9.5px;">غياب</div></div>'
         + '</div>'
       : '';
@@ -1320,10 +1340,20 @@
       bodyHtml = '<div class="card empty-state" style="padding:14px 8px;">لا توجد نتائج في الفترة المحددة</div>';
     } else if (viewMode === "summary") {
       const empSum = computeReportEmpSummary(r.scopeFiltered);
+      const isSingleDay = state.reportFrom === state.reportTo;
       const cards = empSum.map(function (es) {
         const tag = formatSignTag({ signOffice: es.signOffice, isRegion: es.isRegion });
         const bcls = es.rate < 60 ? "badge-absent" : (es.rate < 85 ? "badge-warn" : "badge-ok");
         const barCls = es.rate < 60 ? "low" : (es.rate < 85 ? "mid" : "");
+        let locLine = '';
+        if (es.work > 0 || es.leave > 0) {
+          const locLabel = es.latestLocation || (es.latestIsLeave ? "إجازة مسجلة" : "لم يُحدد المقر");
+          const prefix = isSingleDay ? "📍 " : "📍 آخر تواجد: ";
+          const timePart = (es.latestTime && es.latestTime !== "-") ? (" • " + es.latestTime) : "";
+          const rsnPart = es.latestReason ? (" • " + es.latestReason) : "";
+          locLine = '<div style="font-size:10.5px;color:' + (es.latestIsLeave ? "#1d4ed8" : "var(--brand-dark)") + ';font-weight:600;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'
+            + prefix + escapeHtml(locLabel) + escapeHtml(timePart) + escapeHtml(rsnPart) + '</div>';
+        }
         return '<div class="list-item report-emp-row ' + (es.isRegion ? "region-row" : "") + '" data-remp="' + escapeHtml(es.name) + '" style="cursor:pointer;padding:5px 8px;margin-bottom:4px;display:block;">'
           + '<div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">'
           + '<div style="min-width:0;font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(es.name) + tag + '</div>'
@@ -1334,6 +1364,7 @@
           + '<span class="badge ' + bcls + '" dir="ltr" style="padding:1px 6px;font-size:10px;">' + es.rate + '%</span>'
           + '<span style="color:var(--text-faint);font-size:13px;line-height:1;">‹</span></span>'
           + '</div>'
+          + locLine
           + '<div class="progress-track" style="height:4px;margin:4px 0 0;"><div class="progress-fill ' + barCls + '" style="width:' + es.rate + '%;"></div></div>'
           + '</div>';
       }).join("");
